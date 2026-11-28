@@ -26,12 +26,14 @@ object CrashReporter {
     private const val PREFS = "jarvis_crash"
     private const val KEY_STAGE = "stage"
     private const val KEY_LAST_EXIT_TS = "last_exit_ts"
+    private const val KEY_WAKE_LOOP = "wake_loop_running"
 
     const val STAGE_SERVICE = "service_start"
     const val STAGE_KWS_INIT = "wake_word_init"
     const val STAGE_MODEL_LOAD = "model_load"
 
-    data class Report(val text: String, val stage: String?)
+    /** [wakeRelated]: the crash happened while the wake word was starting or running. */
+    data class Report(val text: String, val stage: String?, val wakeRelated: Boolean)
 
     fun install(context: Context) {
         val app = context.applicationContext
@@ -61,6 +63,11 @@ object CrashReporter {
         if (p.getString(KEY_STAGE, null) == stage) p.edit().remove(KEY_STAGE).commit()
     }
 
+    /** Marks the wake-word audio loop as running / stopped (survives a native crash). */
+    fun wakeLoop(context: Context, running: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_WAKE_LOOP, running).commit()
+    }
+
     private fun currentStage(context: Context): String? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_STAGE, null)
 
@@ -71,7 +78,8 @@ object CrashReporter {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val staleStage = prefs.getString(KEY_STAGE, null)
-        prefs.edit().remove(KEY_STAGE).commit()
+        val wakeLoopWasRunning = prefs.getBoolean(KEY_WAKE_LOOP, false)
+        prefs.edit().remove(KEY_STAGE).remove(KEY_WAKE_LOOP).commit()
 
         val sb = StringBuilder()
         val javaFile = File(app.filesDir, FILE)
@@ -92,6 +100,9 @@ object CrashReporter {
                     .append("When: ").append(fmt(exit.timestamp)).append("\n")
                     .append("Stage: ").append(staleStage ?: "-").append("\n")
                     .append("Description: ").append(exit.description ?: "-").append("\n")
+                if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                    nativeHints(exit)?.let { sb.append("\nNative details:\n").append(it).append('\n') }
+                }
                 if (exit.reason == ApplicationExitInfo.REASON_ANR) {
                     runCatching {
                         exit.traceInputStream?.bufferedReader()?.use { r ->
@@ -104,8 +115,32 @@ object CrashReporter {
         }
         if (sb.isEmpty() && staleStage != null && crashedNatively) sb.append(header(app)).append("Stage: $staleStage\n")
         if (sb.isEmpty()) return null
-        return Report(sb.toString().trim(), staleStage)
+        val llmStage = staleStage == STAGE_MODEL_LOAD || staleStage == "llm_generate"
+        val wakeRelated = staleStage == STAGE_SERVICE || staleStage == STAGE_KWS_INIT ||
+            (!llmStage && wakeLoopWasRunning && crashedNatively)
+        if (wakeLoopWasRunning) sb.append("Wake word was running: yes\n")
+        return Report(sb.toString().trim(), staleStage, wakeRelated)
     }
+
+    /** Pulls readable lines (abort message, thread, library) out of the tombstone (Android 12+). */
+    private fun nativeHints(exit: ApplicationExitInfo): String? {
+        val bytes = runCatching { exit.traceInputStream?.use { it.readBytes() } }.getOrNull() ?: return null
+        val out = LinkedHashSet<String>()
+        val cur = StringBuilder()
+        fun flush() {
+            val s = cur.toString().trim()
+            if (s.length >= 12 && HINT_WORDS.any { s.contains(it, ignoreCase = true) }) out += s.take(400)
+            cur.setLength(0)
+        }
+        for (b in bytes) {
+            val c = b.toInt() and 0xFF
+            if (c in 0x20..0x7E) cur.append(c.toChar()) else flush()
+        }
+        flush()
+        return out.take(12).joinToString("\n").ifEmpty { null }
+    }
+
+    private val HINT_WORDS = listOf("abort", "terminating", "exception", "signal", "jarvis", "sherpa", "llama", "fault")
 
     private fun lastExitCrash(context: Context, lastSeen: Long): ApplicationExitInfo? {
         if (Build.VERSION.SDK_INT < 30) return null

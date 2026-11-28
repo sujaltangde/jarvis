@@ -8,7 +8,8 @@ set -euo pipefail
 
 : "${LLAMA_CPP_TAG:=b12823}"
 : "${SHERPA_ONNX_VERSION:=2.0.3}"
-: "${KWS_MODEL:=sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01-mobile}"
+# NOTE: not the "-mobile" variant: its fixed-shape graph aborts onnxruntime on the first audio chunk.
+: "${KWS_MODEL:=sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CACHE="$ROOT/third_party_cache"

@@ -17,7 +17,7 @@ concurrency:
 env:
   LLAMA_CPP_TAG: b12823
   SHERPA_ONNX_VERSION: 2.0.3
-  KWS_MODEL: sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01-mobile
+  KWS_MODEL: sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01
   NDK_VERSION: 29.0.14206865
   GRADLE_VERSION: 8.14.3
   CCACHE_BASEDIR: ${{ github.workspace }}

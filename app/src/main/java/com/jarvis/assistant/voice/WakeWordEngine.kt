@@ -202,6 +202,7 @@ class WakeWordEngine(
         val samples = FloatArray(CHUNK)
         try {
             rec.startRecording()
+            CrashReporter.wakeLoop(context, true)
             lastError = null
             while (running && generation == myGen) {
                 val n = rec.read(pcm, 0, CHUNK)
@@ -225,6 +226,7 @@ class WakeWordEngine(
             Log.e(TAG, "KWS loop failed", t)
             lastError = "Wake word stopped: ${t.message}"
         } finally {
+            CrashReporter.wakeLoop(context, false)
             runCatching { rec.stop() }
             rec.release()
             aec?.release()

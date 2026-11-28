@@ -319,7 +319,7 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
 
     /** Shows what went wrong last time; if the wake word caused it, switch it off so the app starts. */
     private fun showCrashReport(report: CrashReporter.Report) {
-        val wakeRelated = report.stage == CrashReporter.STAGE_SERVICE || report.stage == CrashReporter.STAGE_KWS_INIT
+        val wakeRelated = report.wakeRelated
         if (wakeRelated && app.settings.wakeEnabled) app.settings.wakeEnabled = false
         val note = if (wakeRelated) {
             "It happened while starting the wake word, so the wake word is now OFF. " +
