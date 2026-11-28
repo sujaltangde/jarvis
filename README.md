@@ -1,8 +1,125 @@
-# Jarvis — offline voice assistant for Android
+# Jarvis — a fully offline voice assistant for Android
 
-A lightweight, fully offline voice assistant that runs a small LLM (Qwen3 0.6B) on the phone's CPU
-with [llama.cpp](https://github.com/ggml-org/llama.cpp).
+Jarvis runs a small language model (**Qwen3 0.6B**, Q4_K_M) **on your phone's CPU** with
+[llama.cpp](https://github.com/ggml-org/llama.cpp), listens for **“Hey Jarvis”** with
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) keyword spotting, and uses Android's own
+offline speech recognition and text-to-speech. No accounts, API keys, analytics or tracking.
+The only network access is the one-time model download.
 
-**Status:** work in progress (phase 1 — llama.cpp JNI, typed text → model → reply).
+Built for (and tested against the specs of) a **Samsung Galaxy F15 5G** — Dimensity 6100+,
+6 GB RAM, Android 16 / One UI — but it works on most arm64 phones with Android 10+.
 
-Everything is compiled in GitHub Actions; no local Android Studio, Gradle or NDK is needed.
+**Download:** [latest APK](https://github.com/sujaltangde/jarvis/releases/latest/download/Jarvis.apk)
+· [all releases](https://github.com/sujaltangde/jarvis/releases)
+
+---
+
+## Install and first-time setup (Samsung Galaxy F15)
+
+1. **Download the APK** on the phone: open
+   `https://github.com/sujaltangde/jarvis/releases/latest/download/Jarvis.apk` in Chrome or Samsung Internet.
+2. **Open the downloaded file** (notification or *My Files → Downloads*). Android asks to allow
+   installs from this source: tap **Settings → Allow from this source**, go back, tap **Install**.
+   If *Auto Blocker* is on (Settings → Security and privacy → Auto Blocker), turn it off for the install.
+   Play Protect may warn about an unknown app: tap **More details → Install anyway**.
+3. **Open Jarvis.** The **Set up Jarvis** checklist appears. Tap each button and come back:
+   - **Microphone** → Allow. **Notifications** → Allow. **Contacts and phone** → Allow both.
+   - **Notification access** → switch Jarvis on. If it says *Restricted setting*: open
+     *Settings → Apps → Jarvis → ⋮ (top right) → Allow restricted settings*, then try again.
+   - **Display over other apps** → switch Jarvis on (floating orb + opening apps from the background).
+   - **Battery optimization** → *Allow* (Jarvis stays running).
+   - **Samsung: Sleeping apps** → *Settings → Battery → Background usage limits*: remove Jarvis from
+     **Sleeping apps** and **Deep sleeping apps**, add it to **Never sleeping apps**. Also
+     *Settings → Apps → Jarvis → Battery → Unrestricted*.
+   - **Language model** → *Download* (397 MB over Wi-Fi; continues in the background).
+   - **Offline speech recognition** → make sure the **English (India)** offline speech pack is
+     downloaded (Google app → Settings → Voice → Offline speech recognition, or Samsung voice input settings).
+4. Tap **Start Jarvis**. A silent notification *“Jarvis — Say ‘Hey jarvis’”* appears with
+   **Talk** and **Stop** buttons. When the model download finishes you're ready.
+5. Say **“Hey Jarvis”**, wait for the beep, then speak a command. The first request after a while
+   takes a few seconds longer (“warming up…”) while the model loads.
+
+## What you can say
+
+| Say | What happens |
+| --- | --- |
+| “Open YouTube”, “launch WhatsApp”, “open the camera” | Opens the best-matching installed app |
+| “Set an alarm for 6:30 am”, “wake me up at 7 tomorrow morning” | Sets an alarm in the Clock app |
+| “Set a timer for 10 minutes”, “timer for 1 hour and 30 minutes” | Starts a timer |
+| “Call Mom”, “call Rahul Sharma” | Finds the contact and asks **“Call Mom on mobile?”** — say *yes* or tap Confirm |
+| “Message Rahul I am running late”, “text Priya I'll call you later” | Opens your SMS app pre-filled after you confirm. Jarvis **never sends** it |
+| “Turn on the torch”, “flashlight off” | Flashlight |
+| “Turn on Wi-Fi”, “Bluetooth” | Opens the Wi-Fi panel / Bluetooth settings (Android doesn't let apps flip these directly) |
+| “Turn on do not disturb”, “DND off” | Do Not Disturb (needs DND access) |
+| “Play”, “pause the music”, “next song”, “previous track” | Media controls for whatever is playing |
+| “Read my notifications”, “what did I miss” | Short spoken summary |
+| “How much battery is left?” | Battery level and charging state |
+| “What time is it?”, “what's the date today?” | Time and date |
+| Anything else — “who wrote Hamlet?”, “tell me a joke” | Free conversation (1–2 short sentences) |
+| **“Stop”** while Jarvis is talking | Cuts it off immediately (barge-in). The wake phrase also interrupts |
+
+You can also tap the **mic button**, tap the **floating orb** (tap = talk / confirm / stop,
+long-press = open Jarvis, drag = move), use the notification's **Talk** button, or **type** in the box.
+
+## How it works
+
+```
+"Hey Jarvis" ──▶ sherpa-onnx KWS (always on, 1 thread)
+                 │ beep, mic handed over
+                 ▼
+Android SpeechRecognizer (en-IN, prefer offline) ──▶ text
+                 ▼
+llama.cpp + Qwen3 0.6B, GBNF grammar ──▶ {"tool":"set_timer","args":{"seconds":600}}
+                 ▼
+deterministic checks (intent guard, time/duration parsers) ──▶ tool  or  chat
+                 ▼
+Android TextToSpeech (streams sentence by sentence; "stop" barges in)
+```
+
+- **Always-valid JSON**: a GBNF grammar constrains the model's output to exactly one tool call.
+  Invalid output → one retry → *“Sorry, say that again?”*. Unclear requests go to chat; a small
+  keyword guard stops the model from guessing actions the user never asked for.
+- **Speed**: the 1024-token router context keeps its system prompt in the KV cache, so a command only
+  evaluates the new words. Chat uses a separate 2048-token context with the last 3 turns.
+- **Memory**: the model loads when the wake word fires and unloads after 5 minutes idle.
+  Qwen3 0.6B + both contexts stay around 0.8–1.0 GB.
+- **Battery**: the wake word pauses below 15 % battery (unless charging) or when the phone is very hot.
+
+## Settings
+
+Model file (download Qwen3 0.6B / 1.7B or import any `.gguf`), wake phrase, wake sensitivity,
+floating orb, TTS voice, speaking speed, CPU threads (default 4) and a debug panel with
+tokens/sec and RAM use.
+
+## Known limitations / troubleshooting
+
+- **“Hey Jarvis” doesn't trigger**: check the notification says *Say “Hey jarvis”* (not *Paused*).
+  Try Settings → Sensitivity → High. Speak at normal volume within ~1 m. Re-check Samsung sleeping apps.
+- **Speech recognition says it isn't ready / needs network**: download the offline **English (India)**
+  pack (Google app → Settings → Voice → Offline speech recognition). If India English isn't offered,
+  Jarvis automatically retries with US English. Some Samsung builds default to Samsung's recognizer;
+  switching default voice input to *Speech Recognition and Synthesis from Google* usually helps.
+- **The 0.6B model is small**: it routes simple commands well but chat answers can be wrong.
+  Qwen3 1.7B is smarter but ~3× slower and needs ~1.6 GB RAM (above the 1.2 GB budget).
+- **Wi-Fi / Bluetooth** can't be toggled directly by apps on Android 10+; Jarvis opens the panel.
+- **Notification access “Restricted setting”**: Android 13+ blocks this for sideloaded apps until you
+  allow restricted settings in App info (⋮ menu).
+- **After a reboot** Android doesn't allow microphone services to start by themselves: open Jarvis
+  once to start the wake word again.
+- **Apps don't open from the background**: grant *Display over other apps* in the setup checklist.
+- **Updating**: install the new APK over the old one. If Android says the package conflicts, uninstall
+  first (only happens if the signing key changed).
+
+## Building
+
+Everything is built by GitHub Actions (`.github/workflows/android.yml`): JDK 17, Android SDK 36,
+NDK r29, llama.cpp `b12823` compiled from source (CMake, `armv8.2-a+dotprod+fp16`, static,
+16 KB page aligned), sherpa-onnx `v2.0.3` prebuilt AAR, Gradle with caching and ccache.
+Unit tests (JSON/tool parsing, parsers, tokenizer) run on every push. Tags `v*` publish a Release.
+
+To build locally you'd run `scripts/fetch_deps.sh` then `gradle assembleRelease` — not needed.
+
+## Licenses
+
+Jarvis code: MIT. llama.cpp: MIT. sherpa-onnx and its KWS model: Apache-2.0.
+Qwen3 models: Apache-2.0 (downloaded at runtime from Hugging Face, not bundled).

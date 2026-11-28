@@ -1,7 +1,9 @@
 package com.jarvis.assistant
 
+import android.app.Activity
 import android.app.Application
 import android.content.ComponentCallbacks2
+import android.os.Bundle
 import com.jarvis.assistant.assistant.Assistant
 import com.jarvis.assistant.llm.LlmEngine
 import com.jarvis.assistant.llm.ModelManager
@@ -16,6 +18,11 @@ class JarvisApp : Application() {
     lateinit var assistant: Assistant
         private set
 
+    private var startedActivities = 0
+
+    /** True while one of our activities is visible (Android lets visible apps launch activities freely). */
+    val isInForeground: Boolean get() = startedActivities > 0
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -23,6 +30,15 @@ class JarvisApp : Application() {
         models = ModelManager(this, settings)
         llm = LlmEngine(settings, models)
         assistant = Assistant(this)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) { startedActivities++ }
+            override fun onActivityStopped(activity: Activity) { startedActivities = (startedActivities - 1).coerceAtLeast(0) }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
     }
 
     @Suppress("DEPRECATION")

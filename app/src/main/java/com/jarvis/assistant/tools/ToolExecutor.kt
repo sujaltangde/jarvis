@@ -22,6 +22,7 @@ import android.telecom.TelecomManager
 import android.util.Log
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.router.DurationParser
 import com.jarvis.assistant.router.FuzzyMatcher
 import com.jarvis.assistant.router.TimeParser
@@ -56,16 +57,17 @@ class ToolExecutor(private val context: Context) {
 
     private val contacts = ContactResolver(context)
     @Volatile private var torchOn = false
+    @Volatile private var launchBlocked = false
     private var torchCallbackRegistered = false
 
     fun plan(call: ToolCall): Plan = try {
         when (call) {
             is ToolCall.OpenApp -> planOpenApp(call.name)
-            is ToolCall.SetAlarm -> Plan.Run { setAlarm(call) }
-            is ToolCall.SetTimer -> Plan.Run { setTimer(call.seconds) }
+            is ToolCall.SetAlarm -> Plan.Run(guarded { setAlarm(call) })
+            is ToolCall.SetTimer -> Plan.Run(guarded { setTimer(call.seconds) })
             is ToolCall.CallContact -> planCall(call.name)
             is ToolCall.DraftSms -> planSms(call.name, call.text)
-            is ToolCall.Toggle -> Plan.Run { toggle(call) }
+            is ToolCall.Toggle -> Plan.Run(guarded { toggle(call) })
             is ToolCall.Media -> Plan.Run { media(call.action) }
             ToolCall.ReadNotifications -> planNotifications()
             ToolCall.BatteryStatus -> Plan.Say(batteryStatus())
@@ -96,7 +98,7 @@ class ToolExecutor(private val context: Context) {
         val best = FuzzyMatcher.best(name, apps, threshold = 0.62) { it.label }
             ?: return Plan.Say("I couldn't find an app called $name.")
         val app = best.first
-        return Plan.Run {
+        return Plan.Run(guarded {
             val intent = pm.getLaunchIntentForPackage(app.pkg)
             if (intent == null) {
                 "I couldn't open ${app.label}."
@@ -104,7 +106,7 @@ class ToolExecutor(private val context: Context) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 if (start(intent)) "Opening ${app.label}." else "I couldn't open ${app.label}."
             }
-        }
+        })
     }
 
     // ------------------------------------------------------------------ alarms / timers
@@ -137,7 +139,8 @@ class ToolExecutor(private val context: Context) {
         return Plan.Confirm(
             question = "Call ${m.name} on ${m.label}?",
             summary = "Call ${m.name} (${m.number})",
-        ) { placeCall(m) }
+            action = guarded { placeCall(m) },
+        )
     }
 
     private fun placeCall(m: ContactResolver.Match): String {
@@ -163,13 +166,14 @@ class ToolExecutor(private val context: Context) {
         return Plan.Confirm(
             question = "Draft a message to ${m.name} saying: $text. Should I open it?",
             summary = "Message ${m.name}: \"$text\"",
-        ) {
-            // Opens the SMS app pre-filled. Jarvis never sends messages itself.
-            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(m.number)))
-                .putExtra("sms_body", text)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (start(intent)) "Message to ${m.name} is ready. Tap send when you're happy with it." else "I couldn't open your messages app."
-        }
+            action = guarded {
+                // Opens the SMS app pre-filled. Jarvis never sends messages itself.
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(m.number)))
+                    .putExtra("sms_body", text)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (start(intent)) "Message to ${m.name} is ready. Tap send when you're happy with it." else "I couldn't open your messages app."
+            },
+        )
     }
 
     // ------------------------------------------------------------------ toggles
@@ -291,9 +295,27 @@ class ToolExecutor(private val context: Context) {
 
     // ------------------------------------------------------------------ helpers
 
+    /**
+     * Android blocks activity launches from the background unless the app may draw overlays.
+     * Wraps an action so that case produces a helpful sentence instead of a false "Done".
+     */
+    private fun guarded(block: () -> String): () -> String = {
+        launchBlocked = false
+        val result = block()
+        if (launchBlocked) BLOCKED_MESSAGE else result
+    }
+
+    private fun canLaunchActivities(): Boolean =
+        JarvisApp.instance.isInForeground || Settings.canDrawOverlays(context)
+
     private fun start(intent: Intent): Boolean = try {
-        context.startActivity(intent)
-        true
+        if (!canLaunchActivities()) {
+            launchBlocked = true
+            false
+        } else {
+            context.startActivity(intent)
+            true
+        }
     } catch (e: ActivityNotFoundException) {
         Log.w(TAG, "No activity for $intent", e)
         false
@@ -304,5 +326,7 @@ class ToolExecutor(private val context: Context) {
 
     private companion object {
         const val TAG = "ToolExecutor"
+        const val BLOCKED_MESSAGE = "I can't open that while you're outside Jarvis. " +
+            "Please allow Display over other apps in the Jarvis setup checklist."
     }
 }
