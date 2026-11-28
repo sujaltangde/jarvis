@@ -67,6 +67,11 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         refreshDebug()
     }
 
+    private val micPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) assistant.startListening() else toast("Jarvis needs the microphone to hear you.")
+        }
+
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
@@ -134,8 +139,7 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         }
         btnImport.setOnClickListener { importLauncher.launch(arrayOf("*/*")) }
 
-        // Voice input arrives in a later phase.
-        btnMic.visibility = View.GONE
+        btnMic.setOnClickListener { assistant.startListening() }
     }
 
     override fun onStart() {
@@ -166,6 +170,14 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
             Assistant.State.SPEAKING -> OrbView.Mode.SPEAKING
         }
         refreshStatus()
+    }
+
+    override fun onMicPermissionNeeded() {
+        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    override fun onListeningLevel(level: Float) {
+        headerOrb.level = level
     }
 
     override fun onConfirmationChanged(pending: Assistant.PendingConfirmation?) {
