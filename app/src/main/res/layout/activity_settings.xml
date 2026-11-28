@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/settings"
+            android:textColor="@color/text_primary"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <!-- ===== Model ===== -->
+        <TextView
+            style="@style/Jarvis.SectionTitle"
+            android:text="Language model" />
+
+        <TextView
+            style="@style/Jarvis.Hint"
+            android:text="Model file used for commands and chat. Files live in Android/data/com.jarvis.assistant/files/models." />
+
+        <Spinner
+            android:id="@+id/modelSpinner"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="6dp" />
+
+        <TextView
+            android:id="@+id/modelInfo"
+            style="@style/Jarvis.Hint"
+            android:layout_marginTop="4dp" />
+
+        <Button
+            android:id="@+id/btnDownload06"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Download Qwen3 0.6B (397 MB)" />
+
+        <Button
+            android:id="@+id/btnDownload17"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Download Qwen3 1.7B (1.1 GB · smarter, slower, more RAM)" />
+
+        <Button
+            android:id="@+id/btnImport"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Import a .gguf file (e.g. from Downloads)" />
+
+        <Button
+            android:id="@+id/btnDelete"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Delete selected model" />
+
+        <!-- Voice settings are inserted here by later phases -->
+        <LinearLayout
+            android:id="@+id/voiceSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <!-- ===== Performance ===== -->
+        <TextView
+            style="@style/Jarvis.SectionTitle"
+            android:text="Performance" />
+
+        <TextView
+            style="@style/Jarvis.Body"
+            android:text="CPU threads for the model" />
+
+        <TextView
+            style="@style/Jarvis.Hint"
+            android:text="4 is a good default on the Dimensity 6100+. Try 2 if the phone gets warm." />
+
+        <Spinner
+            android:id="@+id/threadsSpinner"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchDebug"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="Show debug panel (tokens/sec, RAM)"
+            android:textColor="@color/text_primary" />
+
+        <TextView
+            android:id="@+id/about"
+            style="@style/Jarvis.Hint"
+            android:layout_marginTop="24dp" />
+    </LinearLayout>
+</ScrollView>

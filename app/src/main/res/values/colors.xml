@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0B1220</color>
+    <color name="panel">#121B2E</color>
+    <color name="panel_border">#22304A</color>
+    <color name="text_primary">#E6EDF7</color>
+    <color name="text_secondary">#8FA3BF</color>
+    <color name="accent">#38BDF8</color>
+    <color name="accent_dark">#0E7490</color>
+    <color name="bubble_user">#1E3A5F</color>
+    <color name="bubble_jarvis">#18233A</color>
+    <color name="bubble_info">#262B36</color>
+    <color name="confirm_bg">#3A2E10</color>
+    <color name="ok">#4ADE80</color>
+    <color name="warn">#FBBF24</color>
+    <color name="bad">#F87171</color>
+    <color name="orb_idle">#475569</color>
+    <color name="orb_listening">#22D3EE</color>
+    <color name="orb_thinking">#F59E0B</color>
+    <color name="orb_speaking">#34D399</color>
+    <color name="launcher_bg">#0B1220</color>
+</resources>

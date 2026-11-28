@@ -1,0 +1,28 @@
+# Gradle / Android
+.gradle/
+build/
+app/build/
+app/.cxx/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+
+# Fetched in CI (see scripts/fetch_deps.sh) - never committed
+app/src/main/cpp/llama.cpp/
+app/libs/
+app/src/main/assets/kws/*.onnx
+third_party_cache/
+
+# Signing material must never be committed
+*.p12
+*.jks
+*.keystore
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.cursor/
+.claude/
