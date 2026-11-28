@@ -1,6 +1,8 @@
 package com.jarvis.assistant.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -18,6 +20,7 @@ import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.jarvis.assistant.JarvisApp
@@ -45,6 +48,8 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
     private lateinit var input: EditText
     private lateinit var btnMic: ImageButton
     private lateinit var adapter: ChatAdapter
+    private lateinit var confirmBar: View
+    private lateinit var confirmText: TextView
 
     private val ui = Handler(Looper.getMainLooper())
     @Volatile private var importProgress: String? = null
@@ -61,6 +66,9 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         refreshStatus()
         refreshDebug()
     }
+
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     private val importLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -93,6 +101,10 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         chatList = findViewById(R.id.chatList)
         input = findViewById(R.id.input)
         btnMic = findViewById(R.id.btnMic)
+        confirmBar = findViewById(R.id.confirmBar)
+        confirmText = findViewById(R.id.confirmText)
+        findViewById<Button>(R.id.btnConfirm).setOnClickListener { assistant.confirm(true) }
+        findViewById<Button>(R.id.btnCancel).setOnClickListener { assistant.confirm(false) }
 
         adapter = ChatAdapter(assistant.log)
         chatList.adapter = adapter
@@ -133,7 +145,9 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         app.llm.addListener(llmListener)
         adapter.notifyDataSetChanged()
         onStateChanged(assistant.state, assistant.status)
+        onConfirmationChanged(assistant.pending)
         ui.post(ticker)
+        requestToolPermissionsOnce()
     }
 
     override fun onStop() {
@@ -152,6 +166,22 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
             Assistant.State.SPEAKING -> OrbView.Mode.SPEAKING
         }
         refreshStatus()
+    }
+
+    override fun onConfirmationChanged(pending: Assistant.PendingConfirmation?) {
+        confirmBar.visibility = if (pending != null) View.VISIBLE else View.GONE
+        confirmText.text = pending?.summary ?: ""
+    }
+
+    /** Contacts + phone are needed for call_contact / draft_sms. Asked once; Setup screen covers the rest. */
+    private fun requestToolPermissionsOnce() {
+        val prefs = app.settings.prefs
+        if (prefs.getBoolean("asked_tool_perms", false)) return
+        prefs.edit().putBoolean("asked_tool_perms", true).apply()
+        val missing = listOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE).filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
     }
 
     private fun send() {
