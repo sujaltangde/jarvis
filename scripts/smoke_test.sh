@@ -29,13 +29,26 @@ fail() {
   exit 1
 }
 
+# The model saturates the emulator's CPUs, so a single adb call can come back empty.
+# Only report "not running" after several attempts with two different methods.
+app_pid() {
+  local p i
+  for i in 1 2 3 4; do
+    p="$(timeout 30 adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+    [ -n "$p" ] && { echo "$p"; return 0; }
+    p="$(timeout 30 adb shell ps -A -o PID,NAME 2>/dev/null | tr -d '\r' | awk -v n="$PKG" '$2==n {print $1}')"
+    [ -n "$p" ] && { echo "$p"; return 0; }
+    sleep 5
+  done
+  return 1
+}
+
 check_alive() {
   local where="$1" quiet="${2:-}"
   if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then fail "Crash detected ($where)"; fi
   if adb logcat -d 2>/dev/null | grep -qE "ANR in $PKG"; then fail "ANR detected ($where)"; fi
   local pid
-  pid="$(adb shell pidof "$PKG" | tr -d '\r')"
-  [ -n "$pid" ] || fail "App process is not running ($where)"
+  pid="$(app_pid)" || fail "App process is not running ($where)"
   [ -n "$quiet" ] || echo "OK: alive ($where), pid $pid"
 }
 
@@ -62,10 +75,13 @@ type_command() { # type $1 into the chat box and press send
 wait_for_log() { # wait until logcat contains $1 (max $2 seconds)
   local pattern="$1" max="$2" t=0
   while [ "$t" -lt "$max" ]; do
-    if adb logcat -d 2>/dev/null | grep -q "$pattern"; then echo "Seen: $pattern (${t}s)"; return 0; fi
+    if timeout 60 adb logcat -d 2>/dev/null | grep -q "$pattern"; then echo "Seen: $pattern (${t}s)"; return 0; fi
     check_alive "waiting for '$pattern'" quiet
-    sleep 5
-    t=$((t + 5))
+    if [ $((t % 30)) -eq 0 ]; then
+      timeout 60 adb logcat -d -s JarvisLLM:I LlmEngine:I Router:W 2>/dev/null | tail -n 2
+    fi
+    sleep 10
+    t=$((t + 10))
   done
   fail "Timed out after ${max}s waiting for log: $pattern"
 }
