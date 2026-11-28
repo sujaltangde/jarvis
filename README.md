@@ -85,11 +85,28 @@ Android TextToSpeech (streams sentence by sentence; "stop" barges in)
   Qwen3 0.6B + both contexts stay around 0.8–1.0 GB.
 - **Battery**: the wake word pauses below 15 % battery (unless charging) or when the phone is very hot.
 
+## Models
+
+Pick and download models in **Settings → Language model** (one-time download each; everything
+runs offline afterwards). Or import any ChatML `.gguf` file.
+
+| Model | Download | RAM while loaded | Notes | License |
+| --- | --- | --- | --- | --- |
+| **Qwen3 0.6B** Q4_K_M (default) | 397 MB | ~0.8 GB | Fastest | Apache-2.0 |
+| **Qwen3.5 0.8B** Q4_K_M | 533 MB | ~0.7 GB | Newer hybrid model, a little smarter | Apache-2.0 |
+| **LFM2.5 1.2B Thinking** Q4_K_M (Liquid AI) | 731 MB | ~0.9 GB | Reasoning model | LFM Open License v1.0 (free weights, not OSI open source) |
+| Qwen3 1.7B Q4_K_M | 1.1 GB | ~1.6 GB | Smartest, ~3× slower, over the RAM budget | Apache-2.0 |
+
+Jarvis reads each model's architecture and chat template and adapts: thinking is switched off for
+quick spoken answers (enable **"Let thinking models reason"** in Settings to allow it — slower, and the
+reasoning is never spoken). Qwen3.5 and LFM2.5 are *hybrid* models whose state can't be trimmed like a
+normal KV cache, so Jarvis snapshots the state after the system prompt and restores it for each
+request instead of re-reading the prompt.
+
 ## Settings
 
-Model file (download Qwen3 0.6B / 1.7B or import any `.gguf`), wake phrase, wake sensitivity,
-floating orb, TTS voice, speaking speed, CPU threads (default 4) and a debug panel with
-tokens/sec and RAM use.
+Model file, wake phrase, wake sensitivity, floating orb, TTS voice, speaking speed, CPU threads
+(default 4), thinking on/off, and a debug panel with tokens/sec and RAM use.
 
 ## Known limitations / troubleshooting
 
@@ -122,4 +139,5 @@ To build locally you'd run `scripts/fetch_deps.sh` then `gradle assembleRelease`
 ## Licenses
 
 Jarvis code: MIT. llama.cpp: MIT. sherpa-onnx and its KWS model: Apache-2.0.
-Qwen3 models: Apache-2.0 (downloaded at runtime from Hugging Face, not bundled).
+Models are downloaded at runtime from Hugging Face, never bundled: Qwen3 / Qwen3.5 are Apache-2.0;
+LFM2.5 is under Liquid AI's LFM Open License v1.0.

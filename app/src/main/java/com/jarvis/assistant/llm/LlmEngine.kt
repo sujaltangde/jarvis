@@ -70,6 +70,15 @@ class LlmEngine(context: Context, private val settings: Settings, private val mo
     @Volatile var systemInfo: String = ""
         private set
 
+    /** Prompt style of the loaded model (Qwen3 / thinking ChatML / plain ChatML). */
+    @Volatile var style: ChatFormat.Style = ChatFormat.QWEN3
+        private set
+    @Volatile var architecture: String = ""
+        private set
+    /** Hybrid/recurrent models (Qwen3.5, LFM2) reuse a state snapshot instead of the KV cache. */
+    @Volatile var isHybrid: Boolean = false
+        private set
+
     // llm-thread state
     private var model = 0L
     private val sessions = HashMap<Kind, Long>()
@@ -150,6 +159,7 @@ class LlmEngine(context: Context, private val settings: Settings, private val mo
         }
         model = m
         modelName = file.name
+        readModelInfo(m)
         val routerOk = session(Kind.ROUTER) != 0L
         CrashReporter.leave(appContext, CrashReporter.STAGE_MODEL_LOAD)
         if (!routerOk) {
@@ -158,7 +168,7 @@ class LlmEngine(context: Context, private val settings: Settings, private val mo
             return false
         }
         loadMillis = SystemClock.elapsedRealtime() - t0
-        Log.i(TAG, "Loaded ${file.name} in $loadMillis ms")
+        Log.i(TAG, "Loaded ${file.name} in $loadMillis ms (arch=$architecture hybrid=$isHybrid style=${style.family})")
         setStatus(Status.READY)
         return true
     }
@@ -169,6 +179,7 @@ class LlmEngine(context: Context, private val settings: Settings, private val mo
         prompt: String,
         grammar: String?,
         params: Params,
+        prefixBytes: Int = 0,
         onPiece: ((String) -> Boolean)? = null,
     ): Result {
         val s = if (model != 0L) session(kind) else 0L
@@ -185,6 +196,7 @@ class LlmEngine(context: Context, private val settings: Settings, private val mo
                 s,
                 prompt.toByteArray(Charsets.UTF_8),
                 grammar?.toByteArray(Charsets.UTF_8),
+                prefixBytes,
                 params.maxTokens,
                 params.temperature,
                 params.topK,
@@ -204,6 +216,14 @@ class LlmEngine(context: Context, private val settings: Settings, private val mo
         lastResult = r
         notifyListeners()
         return r
+    }
+
+    private fun readModelInfo(m: Long) {
+        val info = runCatching { String(LlamaBridge.nativeModelInfo(m), Charsets.UTF_8) }.getOrDefault("")
+        val parts = info.split('\n', limit = 3)
+        architecture = parts.getOrElse(0) { "" }.trim()
+        isHybrid = parts.getOrElse(1) { "" }.isNotBlank()
+        style = ChatFormat.styleFor(architecture, parts.getOrElse(2) { "" })
     }
 
     /** llm thread. Drops the KV cache of a session (e.g. when chat history is reset). */

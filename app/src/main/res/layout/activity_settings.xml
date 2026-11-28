@@ -41,18 +41,13 @@
             style="@style/Jarvis.Hint"
             android:layout_marginTop="4dp" />
 
-        <Button
-            android:id="@+id/btnDownload06"
+        <!-- One download button per ModelManager.PRESETS entry (filled in code). -->
+        <LinearLayout
+            android:id="@+id/downloadButtons"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Download Qwen3 0.6B (397 MB)" />
-
-        <Button
-            android:id="@+id/btnDownload17"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Download Qwen3 1.7B (1.1 GB · smarter, slower, more RAM)" />
+            android:orientation="vertical" />
 
         <Button
             android:id="@+id/btnImport"
@@ -186,6 +181,15 @@
             android:id="@+id/threadsSpinner"
             android:layout_width="match_parent"
             android:layout_height="48dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchThinking"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="Let thinking models reason before answering chat questions (slower; reasoning is never spoken)"
+            android:textColor="@color/text_primary" />
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switchDebug"

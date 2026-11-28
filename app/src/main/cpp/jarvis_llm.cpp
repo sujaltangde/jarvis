@@ -51,7 +51,16 @@ struct Session {
     int n_ctx = 0;
     int n_batch = 0;
     std::atomic<bool> abort{false};
+    // Recurrent / hybrid models (Qwen3.5, LFM2) can't truncate their state, so instead we keep a
+    // snapshot of the state right after the stable prompt prefix (system prompt) and restore it.
+    bool snapshot_mode = false;
+    std::vector<uint8_t> snap;
+    std::vector<llama_token> snap_tokens;
 };
+
+bool starts_with(const std::vector<llama_token> &a, const std::vector<llama_token> &prefix) {
+    return prefix.size() <= a.size() && std::equal(prefix.begin(), prefix.end(), a.begin());
+}
 
 double now_ms() {
     using namespace std::chrono;
@@ -209,13 +218,15 @@ Java_com_jarvis_assistant_llm_LlamaBridge_nativeNewSession(JNIEnv *, jobject, jl
     }
     s->n_ctx = static_cast<int>(llama_n_ctx(s->ctx));
     s->n_batch = static_cast<int>(llama_n_batch(s->ctx));
+    s->snapshot_mode = llama_model_is_recurrent(model) || llama_model_is_hybrid(model);
     s->batch = llama_batch_ext_init(s->ctx);
     if (s->batch == nullptr) {
         llama_free(s->ctx);
         delete s;
         return 0;
     }
-    LOGI("session created: n_ctx=%d n_batch=%d threads=%d", s->n_ctx, s->n_batch, n_threads);
+    LOGI("session created: n_ctx=%d n_batch=%d threads=%d snapshot_mode=%d", s->n_ctx, s->n_batch, n_threads,
+         s->snapshot_mode ? 1 : 0);
     return reinterpret_cast<jlong>(s);
 }
 
@@ -249,6 +260,28 @@ Java_com_jarvis_assistant_llm_LlamaBridge_nativeResetCache(JNIEnv *, jobject, jl
     s->cached.clear();
 }
 
+// "architecture\nflags\nchat_template" as UTF-8 bytes. flags: "hybrid", "recurrent" or "".
+JNIEXPORT jbyteArray JNICALL
+Java_com_jarvis_assistant_llm_LlamaBridge_nativeModelInfo(JNIEnv *env, jobject, jlong model_handle) {
+    auto *model = reinterpret_cast<llama_model *>(model_handle);
+    std::string out;
+    if (model != nullptr) {
+        char arch[128] = {0};
+        if (llama_model_meta_val_str(model, "general.architecture", arch, sizeof(arch)) < 0) arch[0] = 0;
+        out += arch;
+        out += '\n';
+        out += llama_model_is_hybrid(model) ? "hybrid" : (llama_model_is_recurrent(model) ? "recurrent" : "");
+        out += '\n';
+        const char *tmpl = llama_model_chat_template(model, nullptr);
+        if (tmpl != nullptr) out += tmpl;
+    }
+    jbyteArray arr = env->NewByteArray(static_cast<jsize>(out.size()));
+    if (!out.empty()) {
+        env->SetByteArrayRegion(arr, 0, static_cast<jsize>(out.size()), reinterpret_cast<const jbyte *>(out.data()));
+    }
+    return arr;
+}
+
 JNIEXPORT jint JNICALL
 Java_com_jarvis_assistant_llm_LlamaBridge_nativeCountTokens(JNIEnv *env, jobject, jlong model_handle,
                                                             jbyteArray jtext) {
@@ -260,9 +293,11 @@ Java_com_jarvis_assistant_llm_LlamaBridge_nativeCountTokens(JNIEnv *env, jobject
 }
 
 // Returns stats: [status, n_prompt, n_prompt_evaluated, prompt_ms, n_generated, gen_ms]
+// prefix_len: byte length of the stable start of the prompt (system prompt); used to snapshot
+// the state of hybrid/recurrent models so it can be restored instead of re-evaluated.
 JNIEXPORT jdoubleArray JNICALL
 Java_com_jarvis_assistant_llm_LlamaBridge_nativeGenerate(
-        JNIEnv *env, jobject, jlong handle, jbyteArray jprompt, jbyteArray jgrammar,
+        JNIEnv *env, jobject, jlong handle, jbyteArray jprompt, jbyteArray jgrammar, jint prefix_len,
         jint max_tokens, jfloat temperature, jint top_k, jfloat top_p, jfloat repeat_penalty,
         jint seed, jobject callback) {
     double stats[6] = {0, 0, 0, 0, 0, 0};
@@ -276,8 +311,9 @@ Java_com_jarvis_assistant_llm_LlamaBridge_nativeGenerate(
     const llama_vocab *vocab = llama_model_get_vocab(s->model);
     const int n_vocab = llama_vocab_n_tokens(vocab);
 
+    const std::string prompt = bytes_to_string(env, jprompt);
     std::vector<llama_token> tokens;
-    if (!tokenize(vocab, bytes_to_string(env, jprompt), tokens) || tokens.empty()) {
+    if (!tokenize(vocab, prompt, tokens) || tokens.empty()) {
         stats[0] = ST_ERR_TOKENIZE;
         return make_stats(env, stats);
     }
@@ -289,19 +325,61 @@ Java_com_jarvis_assistant_llm_LlamaBridge_nativeGenerate(
     }
     const int budget = std::max(0, std::min<int>(max_tokens, s->n_ctx - n_prompt - 1));
 
+    // Tokens of the stable prefix (system prompt), for state snapshots of hybrid models.
+    std::vector<llama_token> prefix_tokens;
+    if (s->snapshot_mode && prefix_len > 0 && static_cast<size_t>(prefix_len) < prompt.size()) {
+        std::vector<llama_token> pt;
+        if (tokenize(vocab, prompt.substr(0, static_cast<size_t>(prefix_len)), pt) && !pt.empty() &&
+            pt.size() < tokens.size() && starts_with(tokens, pt)) {
+            prefix_tokens = std::move(pt);
+        }
+    }
+
     // ---- prefix reuse ----
     llama_memory_t mem = llama_get_memory(s->ctx);
     size_t lcp = 0;
     while (lcp < s->cached.size() && lcp < tokens.size() && s->cached[lcp] == tokens[lcp]) ++lcp;
     if (lcp >= tokens.size()) lcp = tokens.size() - 1;  // always re-evaluate the last token for logits
-    if (!llama_memory_seq_rm(mem, 0, static_cast<llama_pos>(lcp), -1)) {
+    bool reused = false;
+    if (lcp == s->cached.size()) {
+        reused = true;  // the new prompt only appends to what is already cached
+    } else if (lcp > 0 && llama_memory_seq_rm(mem, 0, static_cast<llama_pos>(lcp), -1)) {
+        reused = true;  // KV cache truncated (regular transformer)
+    }
+    if (!reused) {
+        // Recurrent/hybrid state can't be truncated: start over, from the prefix snapshot if possible.
         llama_memory_clear(mem, true);
         lcp = 0;
+        if (!s->snap.empty() && s->snap_tokens.size() < tokens.size() && starts_with(tokens, s->snap_tokens)) {
+            if (llama_state_seq_set_data(s->ctx, s->snap.data(), s->snap.size(), 0) > 0) {
+                lcp = s->snap_tokens.size();
+            } else {
+                llama_memory_clear(mem, true);
+            }
+        }
     }
-    s->cached.resize(lcp);
+    s->cached.assign(tokens.begin(), tokens.begin() + static_cast<long>(lcp));
 
     const double t0 = now_ms();
-    int rc = decode_range(s, tokens, lcp, tokens.size(), true);
+    int rc = 0;
+    size_t from = lcp;
+    if (!prefix_tokens.empty() && from < prefix_tokens.size()) {
+        // Evaluate up to the end of the prefix first and snapshot the state there.
+        rc = decode_range(s, tokens, from, prefix_tokens.size(), false);
+        if (rc == 0) {
+            const size_t n = llama_state_seq_get_size(s->ctx, 0);
+            s->snap.resize(n);
+            if (n > 0 && llama_state_seq_get_data(s->ctx, s->snap.data(), n, 0) == n) {
+                s->snap_tokens = prefix_tokens;
+                LOGI("saved prompt-prefix state: %zu tokens, %zu KB", prefix_tokens.size(), n / 1024);
+            } else {
+                s->snap.clear();
+                s->snap_tokens.clear();
+            }
+            from = prefix_tokens.size();
+        }
+    }
+    if (rc == 0) rc = decode_range(s, tokens, from, tokens.size(), true);
     const double t1 = now_ms();
     stats[2] = static_cast<double>(tokens.size() - lcp);
     stats[3] = t1 - t0;

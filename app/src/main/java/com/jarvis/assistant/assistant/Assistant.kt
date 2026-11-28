@@ -317,10 +317,11 @@ class Assistant(private val app: JarvisApp) {
 
     /** llm thread. Streams the reply: sentence one is spoken while sentence two is generated. */
     private fun runChat(myTurn: Int, text: String) {
-        val streamer = SentenceStreamer(maxSentences = 2)
+        val thinking = app.settings.allowThinking && llm.style.thinkTags
+        val streamer = SentenceStreamer(maxSentences = 2, startsInThink = thinking)
         var message: ChatLog.Message? = null
         main.post { if (turn == myTurn) message = log.add(ChatLog.Role.JARVIS, "…") }
-        val r = chat.reply(text) { piece ->
+        val r = chat.reply(text, app.settings.allowThinking) { piece ->
             val sentences = streamer.push(piece)
             val shown = streamer.displayText()
             post(myTurn) {

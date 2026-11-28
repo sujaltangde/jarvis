@@ -24,6 +24,10 @@ class ModelManager(private val context: Context, private val settings: Settings)
         val fileName: String,
         val url: String,
         val sizeBytes: Long,
+        /** One line shown under the download button (speed / RAM / license). */
+        val note: String = "",
+        /** Needs more RAM than the 1.2 GB budget: ask before downloading. */
+        val heavy: Boolean = false,
     )
 
     data class DownloadState(
@@ -189,6 +193,23 @@ class ModelManager(private val context: Context, private val settings: Settings)
             fileName = "Qwen3-0.6B-Q4_K_M.gguf",
             url = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf",
             sizeBytes = 396_705_472L,
+            note = "Default. Fastest; ~0.8 GB RAM while loaded. Apache-2.0.",
+        )
+        val QWEN3_5_0_8B = Preset(
+            id = "qwen3.5-0.8b",
+            title = "Qwen3.5 0.8B (Q4_K_M, 533 MB)",
+            fileName = "Qwen3.5-0.8B-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
+            sizeBytes = 532_517_120L,
+            note = "Newer hybrid model, a little smarter; ~0.7 GB RAM. Apache-2.0.",
+        )
+        val LFM2_5_1_2B_THINKING = Preset(
+            id = "lfm2.5-1.2b-thinking",
+            title = "LFM2.5 1.2B Thinking (Q4_K_M, 731 MB)",
+            fileName = "LFM2.5-1.2B-Thinking-Q4_K_M.gguf",
+            url = "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/main/LFM2.5-1.2B-Thinking-Q4_K_M.gguf",
+            sizeBytes = 730_899_072L,
+            note = "Liquid AI reasoning model; ~0.9 GB RAM. LFM Open License v1.0 (free weights, not OSI open source).",
         )
         val QWEN3_1_7B = Preset(
             id = "qwen3-1.7b",
@@ -196,8 +217,10 @@ class ModelManager(private val context: Context, private val settings: Settings)
             fileName = "Qwen3-1.7B-Q4_K_M.gguf",
             url = "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
             sizeBytes = 1_107_409_472L,
+            note = "Smartest, ~3x slower; ~1.6 GB RAM (over the 1.2 GB budget). Apache-2.0.",
+            heavy = true,
         )
-        val PRESETS = listOf(QWEN3_0_6B, QWEN3_1_7B)
+        val PRESETS = listOf(QWEN3_0_6B, QWEN3_5_0_8B, LFM2_5_1_2B_THINKING, QWEN3_1_7B)
 
         /** GGUF files start with the ASCII magic "GGUF". */
         fun isGguf(f: File): Boolean = try {

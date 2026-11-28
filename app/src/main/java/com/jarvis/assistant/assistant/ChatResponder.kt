@@ -8,20 +8,33 @@ import com.jarvis.assistant.llm.LlmEngine
 class ChatResponder(private val llm: LlmEngine) {
     private val history = ArrayDeque<ChatFormat.Turn>()
 
-    /** llm thread. Streams text pieces to [onPiece]; return false from it to stop early. */
-    fun reply(userText: String, onPiece: (String) -> Boolean): LlmEngine.Result {
+    /**
+     * llm thread. Streams text pieces to [onPiece]; return false from it to stop early.
+     * [allowThinking]: let thinking models (LFM2.5-Thinking, Qwen3.x) reason first; slower.
+     */
+    fun reply(userText: String, allowThinking: Boolean = false, onPiece: (String) -> Boolean): LlmEngine.Result {
+        val style = llm.style
+        val think = allowThinking && style.thinkTags
+        val params = if (think) THINK_PARAMS else PARAMS
+        val prefix = ChatFormat.stablePrefixBytes(SYSTEM_PROMPT)
+        val past = synchronized(history) { history.toList() }
         var r = llm.generate(
             LlmEngine.Kind.CHAT,
-            ChatFormat.build(SYSTEM_PROMPT, synchronized(history) { history.toList() }, userText),
+            ChatFormat.build(SYSTEM_PROMPT, past, userText, style, think),
             grammar = null,
-            params = PARAMS,
+            params = params,
+            prefixBytes = prefix,
             onPiece = onPiece,
         )
         if (r.status == LlamaBridge.ST_ERR_TOO_LONG) {
             clear()
             r = llm.generate(
-                LlmEngine.Kind.CHAT, ChatFormat.build(SYSTEM_PROMPT, emptyList(), userText),
-                null, PARAMS, onPiece,
+                LlmEngine.Kind.CHAT,
+                ChatFormat.build(SYSTEM_PROMPT, emptyList(), userText, style, think),
+                grammar = null,
+                params = params,
+                prefixBytes = prefix,
+                onPiece = onPiece,
             )
         }
         return r
@@ -52,6 +65,15 @@ class ChatResponder(private val llm: LlmEngine) {
             topK = 20,
             topP = 0.8f,
             repeatPenalty = 1.1f,
+        )
+
+        /** Reasoning comes first (never spoken), so allow more tokens; the spoken reply is still 1-2 sentences. */
+        val THINK_PARAMS = LlmEngine.Params(
+            maxTokens = 480,
+            temperature = 0.6f,
+            topK = 20,
+            topP = 0.95f,
+            repeatPenalty = 1.05f,
         )
     }
 }

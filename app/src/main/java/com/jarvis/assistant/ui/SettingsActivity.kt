@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import android.speech.tts.Voice
 import android.widget.EditText
+import android.widget.LinearLayout
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.view.View
 import android.widget.AdapterView
@@ -76,21 +78,7 @@ class SettingsActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        findViewById<Button>(com.jarvis.assistant.R.id.btnDownload06).setOnClickListener {
-            startDownload(ModelManager.QWEN3_0_6B)
-        }
-        findViewById<Button>(com.jarvis.assistant.R.id.btnDownload17).setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("Qwen3 1.7B")
-                .setMessage(
-                    "This model is about 1.1 GB and needs roughly 1.6 GB of RAM while loaded, " +
-                        "which is above the 1.2 GB target for a 6 GB phone. It answers better but " +
-                        "is about 3x slower. Download anyway?",
-                )
-                .setPositiveButton("Download") { _, _ -> startDownload(ModelManager.QWEN3_1_7B) }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
+        buildDownloadButtons()
         findViewById<Button>(com.jarvis.assistant.R.id.btnImport).setOnClickListener {
             importLauncher.launch(arrayOf("*/*"))
         }
@@ -111,6 +99,10 @@ class SettingsActivity : AppCompatActivity() {
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
+
+        val thinking = findViewById<SwitchCompat>(com.jarvis.assistant.R.id.switchThinking)
+        thinking.isChecked = settings.allowThinking
+        thinking.setOnCheckedChangeListener { _, checked -> settings.allowThinking = checked }
 
         val debug = findViewById<SwitchCompat>(com.jarvis.assistant.R.id.switchDebug)
         debug.isChecked = settings.debugPanel
@@ -249,6 +241,40 @@ class SettingsActivity : AppCompatActivity() {
                 if (dl.total > 0) append(" / ${dl.total / (1024 * 1024)} MB")
             }
         }
+    }
+
+    private fun buildDownloadButtons() {
+        val container = findViewById<LinearLayout>(com.jarvis.assistant.R.id.downloadButtons)
+        val pad = (6 * resources.displayMetrics.density).toInt()
+        for (p in ModelManager.PRESETS) {
+            val button = Button(this).apply {
+                text = "Download ${p.title}"
+                isAllCaps = false
+                setOnClickListener { confirmDownload(p) }
+            }
+            container.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            if (p.note.isNotEmpty()) {
+                container.addView(TextView(this).apply {
+                    text = p.note
+                    textSize = 12f
+                    setTextColor(ContextCompat.getColor(this@SettingsActivity, com.jarvis.assistant.R.color.text_secondary))
+                    setPadding(pad, 0, pad, pad)
+                })
+            }
+        }
+    }
+
+    private fun confirmDownload(p: ModelManager.Preset) {
+        if (!p.heavy) {
+            startDownload(p)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(p.title)
+            .setMessage("${p.note}\n\nIt answers better but is slower and uses more memory than the 1.2 GB target. Download anyway?")
+            .setPositiveButton("Download") { _, _ -> startDownload(p) }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun startDownload(preset: ModelManager.Preset) {

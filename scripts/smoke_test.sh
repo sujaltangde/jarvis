@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # On-emulator smoke test (run by CI inside android-emulator-runner).
-#   smoke_test.sh <apk> [model.gguf]
+#   smoke_test.sh <apk> [model.gguf ...]
 # Installs the release APK, grants permissions, starts the app (which starts the
 # wake-word foreground service), pushes the model, types two commands through the
 # real UI and fails on any crash / ANR / native abort. Logs go to smoke-out/.
 set -uo pipefail
 
 APK="$1"
-MODEL="${2:-}"
+shift
 PKG=com.jarvis.assistant
 OUT=smoke-out
 mkdir -p "$OUT"
@@ -107,30 +107,50 @@ adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
 sleep 5
 check_alive "chat screen"
 
-if [ -n "$MODEL" ] && [ -f "$MODEL" ]; then
-  echo "== push model"
-  adb shell mkdir -p "/sdcard/Android/data/$PKG/files/models"
-  adb push "$MODEL" "/sdcard/Android/data/$PKG/files/models/Qwen3-0.6B-Q4_K_M.gguf" > /dev/null || fail "adb push model failed"
+MODELS_DIR="/sdcard/Android/data/$PKG/files/models"
+SUMMARY="$OUT/summary.txt"
+: > "$SUMMARY"
+n=0
+for MODEL in "$@"; do
+  [ -f "$MODEL" ] || { echo "skip missing $MODEL"; continue; }
+  n=$((n + 1))
+  name="$(basename "$MODEL")"
+  echo "== model $n: $name"
+  # Only one model on the device: the app falls back to the model that is present.
+  adb shell "mkdir -p $MODELS_DIR && rm -f $MODELS_DIR/*.gguf"
+  adb push "$MODEL" "$MODELS_DIR/$name" > /dev/null || fail "adb push $name failed"
+  adb logcat -c || true
   adb shell am start -W -n "$PKG/.ui.MainActivity" > /dev/null
   sleep 5
 
-  echo "== tool command"
+  echo "-- tool command ($name)"
   type_command "what time is it"
-  wait_for_log "gen ROUTER" 420
+  wait_for_log "gen ROUTER" 900
   sleep 5
-  check_alive "after router"
-  if adb logcat -d | grep -q "gen ROUTER: status=-"; then fail "Router generation returned an error status"; fi
+  check_alive "after router ($name)"
+  if adb logcat -d | grep -q "gen ROUTER: status=-"; then fail "Router generation returned an error status ($name)"; fi
 
-  echo "== chat command"
+  echo "-- chat command ($name)"
   sleep 10
   type_command "tell me a joke"
-  wait_for_log "gen CHAT" 420
+  wait_for_log "gen CHAT" 900
   sleep 5
-  check_alive "after chat"
-  if adb logcat -d | grep -q "gen CHAT: status=-"; then fail "Chat generation returned an error status"; fi
-fi
+  check_alive "after chat ($name)"
+  if adb logcat -d | grep -q "gen CHAT: status=-"; then fail "Chat generation returned an error status ($name)"; fi
+
+  adb logcat -d > "$OUT/logcat-$n.txt" 2>/dev/null || true
+  {
+    echo "### $name"
+    grep -E "Loaded .* in|session created|saved prompt-prefix state|gen (ROUTER|CHAT)" "$OUT/logcat-$n.txt" | sed 's/^.*I [A-Za-z]* *: //'
+  } | tee -a "$SUMMARY"
+  # Hybrid models must reuse the prompt-prefix snapshot on the second request.
+  if grep -q "snapshot_mode=1" "$OUT/logcat-$n.txt"; then
+    grep -q "saved prompt-prefix state" "$OUT/logcat-$n.txt" || fail "Hybrid model $name never saved its prefix state"
+  fi
+done
 
 dump_logs
 echo "== summary"
-grep -E "Loaded .* in|gen (ROUTER|CHAT)|Wake keywords|Keyword spotter|WakeWord|session created" "$OUT/logcat.txt" | tail -n 30
-echo "SMOKE TEST PASSED"
+grep -E "Wake keywords|WakeWord" "$OUT/logcat.txt" | tail -n 5
+cat "$SUMMARY"
+echo "SMOKE TEST PASSED ($n model(s))"

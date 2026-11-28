@@ -47,6 +47,11 @@ class Settings(context: Context) {
         get() = prefs.getFloat(KEY_SPEECH_RATE, 1.0f).coerceIn(0.5f, 2.0f)
         set(v) = prefs.edit { putFloat(KEY_SPEECH_RATE, v) }
 
+    /** Let thinking models reason before answering chat questions (slower, reasoning is not spoken). */
+    var allowThinking: Boolean
+        get() = prefs.getBoolean(KEY_ALLOW_THINKING, false)
+        set(v) = prefs.edit { putBoolean(KEY_ALLOW_THINKING, v) }
+
     var setupDone: Boolean
         get() = prefs.getBoolean(KEY_SETUP_DONE, false)
         set(v) = prefs.edit { putBoolean(KEY_SETUP_DONE, v) }
@@ -81,6 +86,7 @@ class Settings(context: Context) {
         const val KEY_TTS_VOICE = "tts_voice"
         const val KEY_SPEECH_RATE = "speech_rate"
         const val KEY_SETUP_DONE = "setup_done"
+        const val KEY_ALLOW_THINKING = "allow_thinking"
         const val KEY_DOWNLOAD_ID = "download_id"
         const val KEY_DOWNLOAD_PRESET = "download_preset"
         const val KEY_ORB_X = "orb_x"

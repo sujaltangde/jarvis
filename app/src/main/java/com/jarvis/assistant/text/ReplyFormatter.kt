@@ -49,31 +49,58 @@ object ReplyFormatter {
  * Splits streamed model text into sentences as soon as they are complete, so
  * the first sentence can be spoken while the rest is still being generated.
  */
-class SentenceStreamer(private val maxSentences: Int = 2) {
-    private val buf = StringBuilder()
+class SentenceStreamer(
+    private val maxSentences: Int = 2,
+    /** The prompt already opened a <think> block (thinking mode), so output starts as reasoning. */
+    startsInThink: Boolean = false,
+) {
+    private val raw = StringBuilder(if (startsInThink) "<think>" else "")
+    private var visible = ""
     private var consumed = 0
+    private var consumedText = ""
     private val emitted = ArrayList<String>()
 
     val isDone: Boolean get() = emitted.size >= maxSentences
 
+    /** True while the model is inside a <think> block (its reasoning is never spoken). */
+    val isThinking: Boolean
+        get() {
+            val s = raw.toString()
+            val open = s.lastIndexOf("<think>")
+            return open >= 0 && s.indexOf("</think>", open) < 0
+        }
+
     /** Adds a piece of text; returns newly completed sentences. */
     fun push(piece: String): List<String> {
-        buf.append(piece)
+        raw.append(piece)
+        updateVisible(final = false)
         return drain(final = false)
     }
 
     /** Call when generation ended; returns the remaining partial sentence, if any. */
-    fun finish(): List<String> = drain(final = true)
+    fun finish(): List<String> {
+        updateVisible(final = true)
+        return drain(final = true)
+    }
+
+    private fun updateVisible(final: Boolean) {
+        visible = visibleText(raw, final)
+        // If earlier visible text disappeared (e.g. a stray </think>), start over from the new text.
+        if (!visible.startsWith(consumedText)) {
+            consumed = 0
+            consumedText = ""
+        }
+    }
 
     fun spokenText(): String = emitted.joinToString(" ")
 
-    /** Everything generated so far, cleaned (for live display). */
-    fun displayText(): String = ReplyFormatter.clean(buf.toString())
+    /** Everything generated so far outside <think> blocks, cleaned (for live display). */
+    fun displayText(): String = ReplyFormatter.clean(visible)
 
     private fun drain(final: Boolean): List<String> {
         val out = ArrayList<String>()
         while (emitted.size < maxSentences) {
-            val rest = buf.substring(consumed)
+            val rest = visible.substring(consumed)
             val end = boundary(rest)
             if (end < 0) {
                 if (final) {
@@ -82,7 +109,7 @@ class SentenceStreamer(private val maxSentences: Int = 2) {
                         out += s
                         emitted += s
                     }
-                    consumed = buf.length
+                    consumed = visible.length
                 }
                 break
             }
@@ -93,6 +120,7 @@ class SentenceStreamer(private val maxSentences: Int = 2) {
                 emitted += s
             }
         }
+        consumedText = visible.substring(0, consumed)
         return out
     }
 
@@ -111,7 +139,48 @@ class SentenceStreamer(private val maxSentences: Int = 2) {
         return -1
     }
 
-    private companion object {
-        val ABBREVIATIONS = setOf("mr", "mrs", "ms", "dr", "st", "vs", "e.g", "i.e", "etc", "no")
+    companion object {
+        private val ABBREVIATIONS = setOf("mr", "mrs", "ms", "dr", "st", "vs", "e.g", "i.e", "etc", "no")
+        private const val OPEN = "<think>"
+        private const val CLOSE = "</think>"
+
+        /**
+         * Text outside <think>…</think>. An unfinished think block is hidden, and while streaming a
+         * partial tag at the very end ("<thi") is held back, so the visible text only ever grows.
+         */
+        fun visibleText(s: CharSequence, final: Boolean): String {
+            val str = s.toString()
+            val sb = StringBuilder(str.length)
+            var i = 0
+            while (i < str.length) {
+                val open = str.indexOf(OPEN, i)
+                val close = str.indexOf(CLOSE, i)
+                if (close >= 0 && (open < 0 || close < open)) {
+                    // Stray "</think>": the model reasoned without an opening tag; drop everything before it.
+                    sb.setLength(0)
+                    i = close + CLOSE.length
+                    continue
+                }
+                if (open < 0) {
+                    sb.append(str, i, str.length)
+                    break
+                }
+                sb.append(str, i, open)
+                val end = str.indexOf(CLOSE, open + OPEN.length)
+                if (end < 0) break // still thinking: hide the rest
+                i = end + CLOSE.length
+            }
+            if (!final) {
+                for (tag in listOf(OPEN, CLOSE)) {
+                    for (k in tag.length - 1 downTo 1) {
+                        if (sb.endsWith(tag.substring(0, k))) {
+                            sb.setLength(sb.length - k)
+                            return sb.toString()
+                        }
+                    }
+                }
+            }
+            return sb.toString()
+        }
     }
 }

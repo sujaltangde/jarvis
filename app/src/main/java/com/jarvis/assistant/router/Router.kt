@@ -23,14 +23,15 @@ class Router(private val llm: LlmEngine) {
     fun route(utterance: String): Outcome {
         val text = normalizeUtterance(utterance)
         if (text.isEmpty()) return Outcome.Failed("empty")
-        val prompt = ChatFormat.build(RouterPrompt.SYSTEM, emptyList(), text)
+        val prompt = ChatFormat.build(RouterPrompt.SYSTEM, emptyList(), text, llm.style)
+        val prefix = ChatFormat.stablePrefixBytes(RouterPrompt.SYSTEM)
 
         var lastReason = ""
         for (attempt in 0..1) {
             val params = if (attempt == 0) GREEDY else RETRY
             var sawChat = false
             val sb = StringBuilder()
-            val r = llm.generate(LlmEngine.Kind.ROUTER, prompt, RouterPrompt.GRAMMAR, params) { piece ->
+            val r = llm.generate(LlmEngine.Kind.ROUTER, prompt, RouterPrompt.GRAMMAR, params, prefix) { piece ->
                 sb.append(piece)
                 if (sb.startsWith(RouterPrompt.CHAT_PREFIX)) {
                     sawChat = true

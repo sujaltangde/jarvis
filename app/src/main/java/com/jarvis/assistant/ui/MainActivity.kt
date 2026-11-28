@@ -285,6 +285,9 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         val sb = StringBuilder()
         sb.append("LLM ").append(llm.status.name.lowercase())
         llm.modelName?.let { sb.append(" · ").append(it) }
+        if (llm.modelName != null && llm.architecture.isNotEmpty()) {
+            sb.append(" (").append(llm.architecture).append(if (llm.isHybrid) ", hybrid" else "").append(')')
+        }
         if (llm.loadMillis > 0) sb.append(" · load ").append(llm.loadMillis).append(" ms")
         sb.append('\n')
         if (r != null) {

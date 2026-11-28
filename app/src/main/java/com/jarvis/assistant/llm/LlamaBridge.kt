@@ -42,11 +42,19 @@ object LlamaBridge {
     external fun nativeResetCache(session: Long)
     external fun nativeCountTokens(model: Long, text: ByteArray): Int
 
-    /** Returns [status, nPrompt, nPromptEvaluated, promptMs, nGenerated, genMs]. */
+    /** UTF-8 "architecture\nflags\nchat_template" (flags: "hybrid", "recurrent" or ""). */
+    external fun nativeModelInfo(model: Long): ByteArray
+
+    /**
+     * Returns [status, nPrompt, nPromptEvaluated, promptMs, nGenerated, genMs].
+     * [prefixLen] = UTF-8 byte length of the stable prompt start (system prompt), used to snapshot
+     * the state of hybrid/recurrent models; 0 = none.
+     */
     external fun nativeGenerate(
         session: Long,
         prompt: ByteArray,
         grammar: ByteArray?,
+        prefixLen: Int,
         maxTokens: Int,
         temperature: Float,
         topK: Int,

@@ -208,19 +208,25 @@ jobs:
             -Pjarvis.ndkVersion="$NDK_VERSION" \
             assembleRelease
 
-      - name: Cache model
+      - name: Cache models
         uses: actions/cache@v6
         with:
           path: ci-model
-          key: model-qwen3-0.6b-q4km-v1
+          key: models-qwen3-0.6b-qwen3.5-0.8b-lfm2.5-1.2b-thinking-q4km-v1
 
-      - name: Download model
+      # Same presets as ModelManager.PRESETS (Qwen3 1.7B is skipped: too slow for the emulator).
+      - name: Download models
         run: |
           mkdir -p ci-model
-          f=ci-model/Qwen3-0.6B-Q4_K_M.gguf
-          if [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" != "396705472" ]; then
-            curl -fL --retry 4 -o "$f" "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf"
-          fi
+          get() { # url file size
+            if [ "$(stat -c %s "ci-model/$2" 2>/dev/null || echo 0)" != "$3" ]; then
+              curl -fL --retry 4 -o "ci-model/$2" "$1"
+            fi
+            [ "$(stat -c %s "ci-model/$2")" = "$3" ] || { echo "::error::$2 has the wrong size"; exit 1; }
+          }
+          get https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf Qwen3-0.6B-Q4_K_M.gguf 396705472
+          get https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf Qwen3.5-0.8B-Q4_K_M.gguf 532517120
+          get https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking-GGUF/resolve/main/LFM2.5-1.2B-Thinking-Q4_K_M.gguf LFM2.5-1.2B-Thinking-Q4_K_M.gguf 730899072
           ls -la ci-model
 
       - name: Enable KVM
@@ -241,7 +247,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: bash scripts/smoke_test.sh app/build/outputs/apk/release/app-release.apk ci-model/Qwen3-0.6B-Q4_K_M.gguf
+          script: bash scripts/smoke_test.sh app/build/outputs/apk/release/app-release.apk ci-model/Qwen3-0.6B-Q4_K_M.gguf ci-model/Qwen3.5-0.8B-Q4_K_M.gguf ci-model/LFM2.5-1.2B-Thinking-Q4_K_M.gguf
 
       - name: Upload emulator logs
         if: always()
