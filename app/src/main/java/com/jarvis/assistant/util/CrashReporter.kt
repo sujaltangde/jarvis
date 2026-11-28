@@ -167,7 +167,7 @@ object CrashReporter {
     }
 
     private fun header(context: Context): String =
-        "Jarvis ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${Build.MANUFACTURER} ${Build.MODEL} · " +
+        "Grifi ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${Build.MANUFACTURER} ${Build.MODEL} · " +
             "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${fmt(System.currentTimeMillis())}\n"
 
     private fun fmt(ts: Long) = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date(ts))

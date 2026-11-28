@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Floating orb; also lets tools open apps while Jarvis runs in the background. -->
+    <!-- Floating orb; also lets tools open apps while Grifi runs in the background. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Tools -->
@@ -17,7 +17,7 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-    <!-- Setup screen: lets the user exempt Jarvis from battery optimization (personal sideload). -->
+    <!-- Setup screen: lets the user exempt Grifi from battery optimization (personal sideload). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -70,7 +70,7 @@
         <service
             android:name=".service.JarvisNotificationListener"
             android:exported="true"
-            android:label="Jarvis notification reader"
+            android:label="Grifi notification reader"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

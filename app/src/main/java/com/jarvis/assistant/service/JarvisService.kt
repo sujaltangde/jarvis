@@ -250,7 +250,7 @@ class JarvisService : Service(), Assistant.MicHost, Assistant.Listener,
     private fun buildNotification(): Notification =
         NotificationCompat.Builder(this, Notifications.CH_SERVICE)
             .setSmallIcon(R.drawable.ic_stat_jarvis)
-            .setContentTitle("Jarvis")
+            .setContentTitle("Grifi")
             .setContentText(statusText())
             .setOngoing(true)
             .setOnlyAlertOnce(true)

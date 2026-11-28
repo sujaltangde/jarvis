@@ -96,7 +96,7 @@ class SetupActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33) {
             items += Item(
                 "Notifications",
-                "Shows the \"Jarvis is listening\" notification with its Stop button, and call/message confirmations.",
+                "Shows the \"Grifi is listening\" notification with its Stop button, and call/message confirmations.",
                 "Allow",
                 { if (granted(Manifest.permission.POST_NOTIFICATIONS)) Status.DONE else Status.TODO },
                 { permissions.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) },
@@ -104,7 +104,7 @@ class SetupActivity : AppCompatActivity() {
         }
         items += Item(
             "Contacts and phone",
-            "Lets Jarvis find people for \"call mom\" and \"message Rahul\". Calls and messages are always confirmed first.",
+            "Lets Grifi find people for \"call mom\" and \"message Rahul\". Calls and messages are always confirmed first.",
             "Allow",
             {
                 if (granted(Manifest.permission.READ_CONTACTS) && granted(Manifest.permission.CALL_PHONE)) Status.DONE else Status.TODO
@@ -114,14 +114,14 @@ class SetupActivity : AppCompatActivity() {
         items += Item(
             "Notification access",
             "For \"read my notifications\". On Android 13+ a sideloaded app may show \"Restricted setting\": " +
-                "open App info for Jarvis → ⋮ (top right) → Allow restricted settings, then try again.",
+                "open App info for Grifi → ⋮ (top right) → Allow restricted settings, then try again.",
             "Open settings",
             { if (JarvisNotificationListener.isEnabled(this)) Status.DONE else Status.TODO },
             { openNotificationAccess() },
         )
         items += Item(
             "Display over other apps",
-            "Shows the floating orb, and lets Jarvis open apps, alarms and the dialer while it runs in the background.",
+            "Shows the floating orb, and lets Grifi open apps, alarms and the dialer while it runs in the background.",
             "Open settings",
             { if (AndroidSettings.canDrawOverlays(this)) Status.DONE else Status.TODO },
             {
@@ -145,7 +145,7 @@ class SetupActivity : AppCompatActivity() {
             items += Item(
                 "Samsung: Sleeping apps",
                 "In Settings → Battery → Background usage limits: open \"Sleeping apps\" and \"Deep sleeping apps\" " +
-                    "and remove Jarvis, then add Jarvis to \"Never sleeping apps\". Also set App info → Battery → Unrestricted.",
+                    "and remove Grifi, then add Grifi to \"Never sleeping apps\". Also set App info → Battery → Unrestricted.",
                 "Open battery settings",
                 { if (app.settings.prefs.getBoolean(KEY_SAMSUNG_DONE, false)) Status.DONE else Status.CHECK },
                 {
@@ -181,7 +181,7 @@ class SetupActivity : AppCompatActivity() {
         )
         items += Item(
             "Offline speech recognition",
-            "Jarvis uses your phone's speech recognizer with \"prefer offline\". Download the English (India) " +
+            "Grifi uses your phone's speech recognizer with \"prefer offline\". Download the English (India) " +
                 "offline pack: Settings → General management → Keyboard/voice input (or Google app → Settings → Voice → Offline speech).",
             "Open voice settings",
             { if (SpeechRecognizer.isRecognitionAvailable(this)) Status.OPTIONAL else Status.TODO },

@@ -15,8 +15,8 @@ import com.jarvis.assistant.ui.OrbView
 import kotlin.math.abs
 
 /**
- * Small floating orb shown over other apps while Jarvis runs.
- * Tap: talk / confirm / stop speaking. Long press: open Jarvis. Drag: move it.
+ * Small floating orb shown over other apps while Grifi runs.
+ * Tap: talk / confirm / stop speaking. Long press: open Grifi. Drag: move it.
  * Needs "Display over other apps" permission; silently hidden without it.
  */
 class OrbOverlay(
@@ -51,7 +51,7 @@ class OrbOverlay(
         params.x = if (settings.orbX >= 0) settings.orbX else dm.widthPixels - size - (12 * density).toInt()
         params.y = if (settings.orbY >= 0) settings.orbY else dm.heightPixels / 3
         val v = OrbView(context)
-        v.contentDescription = "Jarvis"
+        v.contentDescription = "Grifi"
         v.setOnTouchListener(DragTouch())
         try {
             wm.addView(v, params)

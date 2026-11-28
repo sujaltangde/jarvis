@@ -24,7 +24,7 @@ import kotlin.math.max
 /**
  * Always-on keyword spotting with sherpa-onnx (zipformer KWS, ~5 MB, 1 CPU thread).
  * Listens for the wake phrase and, for barge-in, the word "stop".
- * [onKeyword] is called on the audio thread with the keyword label ("hey_jarvis", "stop").
+ * [onKeyword] is called on the audio thread with the keyword label ("hey_grifi", "stop").
  */
 class WakeWordEngine(
     private val context: Context,
@@ -136,7 +136,7 @@ class WakeWordEngine(
             ?.also { tokenizer = it }
     }
 
-    /** Stream with the user's wake phrase; falls back to "hey jarvis" if it can't be encoded. */
+    /** Stream with the user's wake phrase; falls back to the default ("hey grifi") if it can't be encoded. */
     private fun createStream(kws: KeywordSpotter): OnlineStream? {
         val (boost, threshold) = when (settings.wakeSensitivity) {
             0 -> 1.0f to 0.35f
@@ -154,7 +154,7 @@ class WakeWordEngine(
                 return s
             } catch (e: Exception) {
                 Log.w(TAG, "Custom wake phrase rejected: $custom", e)
-                lastError = "Wake phrase \"$phrase\" isn't supported; using \"hey jarvis\"."
+                lastError = "Wake phrase \"$phrase\" isn't supported; using \"${Settings.DEFAULT_WAKE_PHRASE}\"."
             }
         }
         val fallback = tok?.keywordLine(Settings.DEFAULT_WAKE_PHRASE, boost, threshold) ?: DEFAULT_LINE
@@ -192,7 +192,7 @@ class WakeWordEngine(
             if (generation == myGen) running = false
             return
         }
-        // Echo cancellation helps "stop" be heard over Jarvis's own voice.
+        // Echo cancellation helps "stop" be heard over Grifi's own voice.
         val aec = if (AcousticEchoCanceler.isAvailable()) {
             runCatching { AcousticEchoCanceler.create(rec.audioSessionId)?.apply { enabled = true } }.getOrNull()
         } else {
@@ -239,6 +239,7 @@ class WakeWordEngine(
         const val SAMPLE_RATE = 16000
         private const val CHUNK = SAMPLE_RATE / 10 // 100 ms
         const val STOP_LABEL = "stop"
-        private const val DEFAULT_LINE = "▁HE Y ▁JA R VI S :1.50 #0.25 @hey_jarvis"
+        /** "hey grifi" (verified by KwsTokenizerTest); used only if vocab.tsv can't be read. */
+        private const val DEFAULT_LINE = "▁HE Y ▁G RI F I :1.50 #0.25 @hey_grifi"
     }
 }

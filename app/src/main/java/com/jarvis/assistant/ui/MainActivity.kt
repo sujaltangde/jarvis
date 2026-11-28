@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
                 ensureService()
                 assistant.startListening()
             } else {
-                toast("Jarvis needs the microphone to hear you.")
+                toast("Grifi needs the microphone to hear you.")
             }
         }
 
@@ -339,12 +339,12 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
             setPadding(pad, pad / 2, pad, pad / 2)
         }
         AlertDialog.Builder(this)
-            .setTitle("Jarvis crashed last time")
+            .setTitle("Grifi crashed last time")
             .setMessage(note + "Tap \"Copy report\" and paste it to the developer.")
             .setView(ScrollView(this).apply { addView(body) })
             .setPositiveButton("Copy report") { _, _ ->
                 val cm = getSystemService(ClipboardManager::class.java)
-                cm.setPrimaryClip(ClipData.newPlainText("Jarvis crash report", report.text))
+                cm.setPrimaryClip(ClipData.newPlainText("Grifi crash report", report.text))
                 toast("Crash report copied.")
             }
             .setNegativeButton("Close", null)

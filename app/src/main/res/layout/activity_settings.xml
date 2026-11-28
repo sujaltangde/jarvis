@@ -90,7 +90,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="hey jarvis"
+                android:hint="hey grifi"
                 android:importantForAutofill="no"
                 android:inputType="textNoSuggestions"
                 android:maxLength="40"
@@ -107,7 +107,7 @@
         <TextView
             android:id="@+id/wakeInfo"
             style="@style/Jarvis.Hint"
-            android:text="Two or three words work best, e.g. hey jarvis, ok computer." />
+            android:text="Two or three words work best, e.g. hey grifi, ok grifi." />
 
         <TextView
             style="@style/Jarvis.Body"

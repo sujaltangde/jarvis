@@ -44,6 +44,15 @@ class KwsTokenizerTest {
     }
 
     @Test
+    fun heyGrifiIsTheDefaultWakePhrase() {
+        assertEquals("hey grifi", com.jarvis.assistant.Settings.DEFAULT_WAKE_PHRASE)
+        assertEquals(listOf("▁HE", "Y", "▁G", "RI", "F", "I"), tok.encode("Hey Grifi"))
+        // Must equal WakeWordEngine's built-in fallback line.
+        assertEquals("▁HE Y ▁G RI F I :1.50 #0.25 @hey_grifi", tok.keywordLine("hey grifi", 1.5f, 0.25f))
+        assertTrue(tok.encode("hey grifi")!!.all { it in tokens })
+    }
+
+    @Test
     fun bundledStopKeywordMatchesTokenizer() {
         val line = File(assets, "keywords.txt").readLines().first { it.contains("@stop") }
         val pieces = line.split(' ').filter { !it.startsWith(":") && !it.startsWith("#") && !it.startsWith("@") }

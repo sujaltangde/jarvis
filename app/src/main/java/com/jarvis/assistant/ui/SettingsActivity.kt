@@ -70,7 +70,7 @@ class SettingsActivity : AppCompatActivity() {
                 if (f.name != settings.modelFile) {
                     settings.modelFile = f.name
                     app.llm.unload()
-                    toast("Jarvis will use ${f.name} from the next request.")
+                    toast("Grifi will use ${f.name} from the next request.")
                 }
                 refreshModelInfo()
             }
@@ -111,7 +111,7 @@ class SettingsActivity : AppCompatActivity() {
         setupVoiceSection()
 
         findViewById<TextView>(com.jarvis.assistant.R.id.about).text =
-            "Jarvis ${BuildConfig.VERSION_NAME} · fully offline · llama.cpp + Qwen3"
+            "Grifi ${BuildConfig.VERSION_NAME} · fully offline · llama.cpp + Qwen3"
     }
 
     override fun onResume() {
@@ -191,7 +191,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(com.jarvis.assistant.R.id.btnTestVoice).setOnClickListener {
-            app.assistant.speaker.speak("Hello, I'm Jarvis. Everything I say is generated right here on your phone.") {}
+            app.assistant.speaker.speak("Hello, I'm Grifi. Everything I say is generated right here on your phone.") {}
         }
         findViewById<Button>(com.jarvis.assistant.R.id.btnSetup).setOnClickListener {
             startActivity(Intent(this, SetupActivity::class.java))

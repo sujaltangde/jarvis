@@ -21,7 +21,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Set up Jarvis"
+                android:text="Set up Grifi"
                 android:textColor="@color/text_primary"
                 android:textSize="24sp"
                 android:textStyle="bold" />
@@ -29,7 +29,7 @@
             <TextView
                 style="@style/Jarvis.Hint"
                 android:layout_marginTop="6dp"
-                android:text="Jarvis runs fully offline. These steps let it hear the wake word in the background and do things for you. Tap each button, then come back here." />
+                android:text="Grifi runs fully offline. These steps let it hear the wake word in the background and do things for you. Tap each button, then come back here." />
 
             <LinearLayout
                 android:id="@+id/items"
@@ -45,5 +45,5 @@
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:layout_margin="16dp"
-        android:text="Start Jarvis" />
+        android:text="Start Grifi" />
 </LinearLayout>

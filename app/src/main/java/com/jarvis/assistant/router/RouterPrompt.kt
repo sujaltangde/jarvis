@@ -23,7 +23,7 @@ object RouterPrompt {
     )
 
     val SYSTEM: String = buildString {
-        append("You are Jarvis, a voice assistant on an Android phone. ")
+        append("You are Grifi, a voice assistant on an Android phone. ")
         append("Turn the user's request into exactly one JSON tool call.\n")
         append("Tools: open_app(name), set_alarm(time,label), set_timer(seconds), call_contact(name), ")
         append("draft_sms(name,text), toggle(setting=flashlight|wifi|bluetooth|dnd, state=on|off|toggle), ")

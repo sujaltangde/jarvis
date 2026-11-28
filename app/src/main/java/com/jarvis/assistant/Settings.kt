@@ -18,7 +18,10 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putInt(KEY_THREADS, v.coerceIn(1, 8)) }
 
     var wakePhrase: String
-        get() = prefs.getString(KEY_WAKE_PHRASE, DEFAULT_WAKE_PHRASE) ?: DEFAULT_WAKE_PHRASE
+        get() {
+            val v = prefs.getString(KEY_WAKE_PHRASE, DEFAULT_WAKE_PHRASE) ?: DEFAULT_WAKE_PHRASE
+            return if (v.trim().equals(OLD_WAKE_PHRASE, ignoreCase = true)) DEFAULT_WAKE_PHRASE else v
+        }
         set(v) = prefs.edit { putString(KEY_WAKE_PHRASE, v) }
 
     /** 0 = low, 1 = medium, 2 = high sensitivity. */
@@ -74,7 +77,10 @@ class Settings(context: Context) {
 
     companion object {
         const val DEFAULT_MODEL_FILE = "Qwen3-0.6B-Q4_K_M.gguf"
-        const val DEFAULT_WAKE_PHRASE = "hey jarvis"
+        const val DEFAULT_WAKE_PHRASE = "hey grifi"
+
+        /** The app used to be called Jarvis; that wake phrase is migrated to the new default. */
+        const val OLD_WAKE_PHRASE = "hey jarvis"
 
         const val KEY_MODEL_FILE = "model_file"
         const val KEY_THREADS = "threads"

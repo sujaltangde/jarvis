@@ -5,7 +5,7 @@ import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 
-/** Short beeps so the user knows when Jarvis starts listening. */
+/** Short beeps so the user knows when Grifi starts listening. */
 object Earcon {
     private val main = Handler(Looper.getMainLooper())
 

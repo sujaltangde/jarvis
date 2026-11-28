@@ -99,7 +99,7 @@ class Assistant(private val app: JarvisApp) {
     /** Mic button / orb tap / wake word. Tapping again while listening cancels. */
     fun startListening(requested: ListenMode = ListenMode.COMMAND) {
         if (!hasMicPermission()) {
-            log.add(ChatLog.Role.INFO, "Jarvis needs microphone permission to listen.")
+            log.add(ChatLog.Role.INFO, "Grifi needs microphone permission to listen.")
             listeners.forEach { it.onMicPermissionNeeded() }
             return
         }
@@ -289,7 +289,7 @@ class Assistant(private val app: JarvisApp) {
         finishTurn()
     }
 
-    /** Stops whatever Jarvis is doing. */
+    /** Stops whatever Grifi is doing. */
     fun cancelAll() {
         turn++
         llm.cancel()

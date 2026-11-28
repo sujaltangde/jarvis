@@ -1,8 +1,8 @@
-// Thin JNI wrapper around llama.cpp for Jarvis.
+// Thin JNI wrapper around llama.cpp for Grifi.
 //
 // Design notes
 //  * One llama_model, several "sessions" (llama_context + its own KV cache).
-//    Jarvis uses a 1024-token session for command routing and a 2048-token
+//    Grifi uses a 1024-token session for command routing and a 2048-token
 //    session for chat, so each keeps its system prompt cached.
 //  * Prefix reuse: each session remembers the tokens currently in its KV cache.
 //    A new prompt only evaluates the tokens after the longest common prefix.

@@ -125,7 +125,7 @@ class ToolExecutor(private val context: Context) {
     private fun setTimer(seconds: Int): String {
         val intent = Intent(AlarmClock.ACTION_SET_TIMER)
             .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis timer")
+            .putExtra(AlarmClock.EXTRA_MESSAGE, "Grifi timer")
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return if (start(intent)) "Timer set for ${DurationParser.describe(seconds)}." else "I couldn't reach the clock app."
@@ -134,7 +134,7 @@ class ToolExecutor(private val context: Context) {
     // ------------------------------------------------------------------ calls / sms
 
     private fun planCall(name: String): Plan {
-        if (!contacts.hasPermission()) return Plan.Say("I need contacts permission to call people. Open Jarvis setup to allow it.")
+        if (!contacts.hasPermission()) return Plan.Say("I need contacts permission to call people. Open Grifi setup to allow it.")
         val m = contacts.find(name) ?: return Plan.Say("I couldn't find $name in your contacts.")
         return Plan.Confirm(
             question = "Call ${m.name} on ${m.label}?",
@@ -161,13 +161,13 @@ class ToolExecutor(private val context: Context) {
     }
 
     private fun planSms(name: String, text: String): Plan {
-        if (!contacts.hasPermission()) return Plan.Say("I need contacts permission to message people. Open Jarvis setup to allow it.")
+        if (!contacts.hasPermission()) return Plan.Say("I need contacts permission to message people. Open Grifi setup to allow it.")
         val m = contacts.find(name) ?: return Plan.Say("I couldn't find $name in your contacts.")
         return Plan.Confirm(
             question = "Draft a message to ${m.name} saying: $text. Should I open it?",
             summary = "Message ${m.name}: \"$text\"",
             action = guarded {
-                // Opens the SMS app pre-filled. Jarvis never sends messages itself.
+                // Opens the SMS app pre-filled. Grifi never sends messages itself.
                 val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(m.number)))
                     .putExtra("sms_body", text)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -230,7 +230,7 @@ class ToolExecutor(private val context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (!nm.isNotificationPolicyAccessGranted) {
             start(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return "Please allow Do Not Disturb access for Jarvis, then ask again."
+            return "Please allow Do Not Disturb access for Grifi, then ask again."
         }
         val currentlyOn = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
         val on = when (state) {
@@ -268,7 +268,7 @@ class ToolExecutor(private val context: Context) {
 
     private fun planNotifications(): Plan {
         val src = notificationSource
-            ?: return Plan.Say("I need notification access to read them. Open Jarvis setup and allow notification access.")
+            ?: return Plan.Say("I need notification access to read them. Open Grifi setup and allow notification access.")
         return Plan.Say(NotificationSummary.summarize(src.currentNotifications()))
     }
 
@@ -326,7 +326,7 @@ class ToolExecutor(private val context: Context) {
 
     private companion object {
         const val TAG = "ToolExecutor"
-        const val BLOCKED_MESSAGE = "I can't open that while you're outside Jarvis. " +
-            "Please allow Display over other apps in the Jarvis setup checklist."
+        const val BLOCKED_MESSAGE = "I can't open that while you're outside Grifi. " +
+            "Please allow Display over other apps in the Grifi setup checklist."
     }
 }

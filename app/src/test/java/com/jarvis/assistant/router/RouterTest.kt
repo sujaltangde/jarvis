@@ -49,6 +49,10 @@ class RouterTest {
         assertEquals("set an alarm for 7 pm", Router.normalizeUtterance("Hey Jarvis, set an alarm for 7 p.m."))
         assertEquals("wake me at 6:30 am", Router.normalizeUtterance("  wake me at 6:30 a.m.  "))
         assertEquals("open camera", Router.normalizeUtterance("jarvis open camera"))
+        assertEquals("open camera", Router.normalizeUtterance("Hey Grifi, open camera"))
+        assertEquals("what time is it", Router.normalizeUtterance("griffy what time is it"))
+        // A name inside the sentence is kept.
+        assertEquals("call grifi", Router.normalizeUtterance("call grifi"))
     }
 
     @Test

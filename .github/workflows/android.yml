@@ -151,16 +151,16 @@ jobs:
           echo "APK size: $((bytes / 1024 / 1024)) MB"
           if [ "$bytes" -gt $((40 * 1024 * 1024)) ]; then echo "::warning::APK is larger than 40 MB"; fi
           mkdir -p dist
-          cp "$APK" "dist/Jarvis-$VERSION_NAME.apk"
-          cp "$APK" dist/Jarvis.apk
+          cp "$APK" "dist/Grifi-$VERSION_NAME.apk"
+          cp "$APK" dist/Grifi.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Jarvis-${{ env.VERSION_NAME }}
+          name: Grifi-${{ env.VERSION_NAME }}
           path: |
-            dist/Jarvis-${{ env.VERSION_NAME }}.apk
-            dist/Jarvis.apk
+            dist/Grifi-${{ env.VERSION_NAME }}.apk
+            dist/Grifi.apk
           if-no-files-found: error
 
   # ---------------------------------------------------------------- runtime smoke test
@@ -269,7 +269,7 @@ jobs:
       - name: Download APK
         uses: actions/download-artifact@v8
         with:
-          name: Jarvis-${{ needs.build.outputs.version_name }}
+          name: Grifi-${{ needs.build.outputs.version_name }}
           path: dist
 
       - name: Publish GitHub Release
@@ -279,10 +279,10 @@ jobs:
         run: |
           ls -la dist
           notes="RELEASE_NOTES.md"
-          [ -f "$notes" ] || echo "Jarvis $GITHUB_REF_NAME" > "$notes"
+          [ -f "$notes" ] || echo "Grifi $GITHUB_REF_NAME" > "$notes"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/Jarvis.apk "dist/Jarvis-$VERSION_NAME.apk" --clobber
+            gh release upload "$GITHUB_REF_NAME" dist/Grifi.apk "dist/Grifi-$VERSION_NAME.apk" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/Jarvis.apk "dist/Jarvis-$VERSION_NAME.apk" \
-              --title "Jarvis $GITHUB_REF_NAME" --notes-file "$notes" --latest
+            gh release create "$GITHUB_REF_NAME" dist/Grifi.apk "dist/Grifi-$VERSION_NAME.apk" \
+              --title "Grifi $GITHUB_REF_NAME" --notes-file "$notes" --latest
           fi

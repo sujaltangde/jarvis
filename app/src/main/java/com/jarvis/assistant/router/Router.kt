@@ -68,7 +68,8 @@ class Router(private val llm: LlmEngine) {
         fun normalizeUtterance(raw: String): String {
             var s = raw.trim().take(300)
             s = s.replace(Regex("(?i)\\b([ap])\\.\\s?m\\.?"), "$1m")
-            s = s.replace(Regex("(?i)^(ok|okay|hey|hi)?\\s*jarvis[,!.]?\\s*"), "")
+            // Drop a spoken wake phrase ("hey Grifi, ..."); speech recognizers spell the name many ways.
+            s = s.replace(Regex("(?i)^(ok|okay|hey|hi)?\\s*(grifi|griffy|griffi|grify|griffey|jarvis)[,!.]?\\s*"), "")
             s = s.replace(Regex("\\s+"), " ").trim()
             return s
         }

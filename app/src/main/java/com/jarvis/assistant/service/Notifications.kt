@@ -18,7 +18,7 @@ object Notifications {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CH_SERVICE, "Wake word listening", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Shown while Jarvis listens for the wake word."
+                description = "Shown while Grifi listens for the wake word."
                 setShowBadge(false)
             },
         )
