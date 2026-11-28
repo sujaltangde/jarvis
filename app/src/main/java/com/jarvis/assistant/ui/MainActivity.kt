@@ -2,7 +2,6 @@ package com.jarvis.assistant.ui
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -20,7 +19,6 @@ import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.jarvis.assistant.JarvisApp
@@ -29,7 +27,6 @@ import com.jarvis.assistant.assistant.Assistant
 import com.jarvis.assistant.llm.LlmEngine
 import com.jarvis.assistant.llm.ModelManager
 import com.jarvis.assistant.service.JarvisService
-import android.os.Build
 import com.jarvis.assistant.util.MemoryStats
 import kotlin.math.max
 
@@ -78,9 +75,6 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
                 toast("Jarvis needs the microphone to hear you.")
             }
         }
-
-    private val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ensureService() }
 
     private val importLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -158,7 +152,7 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         onStateChanged(assistant.state, assistant.status)
         onConfirmationChanged(assistant.pending)
         ui.post(ticker)
-        requestToolPermissionsOnce()
+        showSetupIfNeeded()
         ensureService()
     }
 
@@ -200,21 +194,11 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         confirmText.text = pending?.summary ?: ""
     }
 
-    /** Mic, notifications, contacts + phone. Asked once; the Setup screen covers the rest. */
-    private fun requestToolPermissionsOnce() {
-        val prefs = app.settings.prefs
-        if (prefs.getBoolean("asked_tool_perms", false)) return
-        prefs.edit().putBoolean("asked_tool_perms", true).apply()
-        val wanted = mutableListOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.CALL_PHONE,
-        )
-        if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
-        val missing = wanted.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+    /** First run: show the setup checklist (once per app launch) until the user finishes it. */
+    private fun showSetupIfNeeded() {
+        if (app.settings.setupDone || setupShownThisLaunch) return
+        setupShownThisLaunch = true
+        startActivity(Intent(this, SetupActivity::class.java))
     }
 
     private fun send() {
@@ -230,8 +214,14 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
             s.isNotBlank() -> s
             app.llm.status == LlmEngine.Status.ERROR -> app.llm.error ?: "Model error"
             app.llm.status == LlmEngine.Status.LOADING -> "Warming up…"
-            app.llm.status == LlmEngine.Status.READY -> "Ready · ${app.llm.modelName}"
-            else -> "Ready · model loads on first use"
+            else -> {
+                val hint = if (JarvisService.running && app.settings.wakeEnabled) {
+                    "Say “${app.settings.wakePhrase}” or tap the mic"
+                } else {
+                    "Tap the mic or type"
+                }
+                if (app.llm.status == LlmEngine.Status.READY) "Ready · $hint" else hint
+            }
         }
     }
 
@@ -317,4 +307,8 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+
+    private companion object {
+        var setupShownThisLaunch = false
+    }
 }

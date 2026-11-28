@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Setup screen: lets the user exempt Jarvis from battery optimization (personal sideload). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -60,6 +62,20 @@
         <activity
             android:name=".ui.SettingsActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".ui.SetupActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".service.JarvisNotificationListener"
+            android:exported="true"
+            android:label="Jarvis notification reader"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".service.JarvisService"

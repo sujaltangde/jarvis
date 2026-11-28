@@ -66,12 +66,108 @@
             android:layout_height="wrap_content"
             android:text="Delete selected model" />
 
-        <!-- Voice settings are inserted here by later phases -->
-        <LinearLayout
-            android:id="@+id/voiceSection"
+        <!-- ===== Wake word ===== -->
+        <TextView
+            style="@style/Jarvis.SectionTitle"
+            android:text="Wake word" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchWake"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:minHeight="48dp"
+            android:text="Listen for the wake phrase in the background"
+            android:textColor="@color/text_primary" />
+
+        <TextView
+            style="@style/Jarvis.Body"
+            android:layout_marginTop="8dp"
+            android:text="Wake phrase" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/wakePhrase"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="hey jarvis"
+                android:importantForAutofill="no"
+                android:inputType="textNoSuggestions"
+                android:maxLength="40"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary" />
+
+            <Button
+                android:id="@+id/btnSaveWake"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Save" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/wakeInfo"
+            style="@style/Jarvis.Hint"
+            android:text="Two or three words work best, e.g. hey jarvis, ok computer." />
+
+        <TextView
+            style="@style/Jarvis.Body"
+            android:layout_marginTop="8dp"
+            android:text="Sensitivity" />
+
+        <Spinner
+            android:id="@+id/sensitivitySpinner"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchOrb"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Floating orb over other apps"
+            android:textColor="@color/text_primary" />
+
+        <!-- ===== Voice ===== -->
+        <TextView
+            style="@style/Jarvis.SectionTitle"
+            android:text="Voice" />
+
+        <TextView
+            style="@style/Jarvis.Body"
+            android:text="Text-to-speech voice (offline voices only)" />
+
+        <Spinner
+            android:id="@+id/voiceSpinner"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <TextView
+            style="@style/Jarvis.Body"
+            android:layout_marginTop="8dp"
+            android:text="Speaking speed" />
+
+        <Spinner
+            android:id="@+id/rateSpinner"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
+        <Button
+            android:id="@+id/btnTestVoice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Test voice" />
+
+        <Button
+            android:id="@+id/btnSetup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Setup checklist (permissions, Samsung battery)" />
 
         <!-- ===== Performance ===== -->
         <TextView

@@ -1,6 +1,10 @@
 package com.jarvis.assistant.ui
 
+import android.content.Intent
 import android.net.Uri
+import android.provider.Settings as AndroidSettings
+import android.speech.tts.Voice
+import android.widget.EditText
 import android.os.Bundle
 import android.view.View
 import android.widget.AdapterView
@@ -19,6 +23,9 @@ import androidx.core.view.WindowInsetsCompat
 import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.llm.ModelManager
+import com.jarvis.assistant.service.JarvisService
+import com.jarvis.assistant.voice.KwsTokenizer
+import kotlin.math.abs
 import java.io.File
 
 class SettingsActivity : AppCompatActivity() {
@@ -30,6 +37,10 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var modelInfo: TextView
     private var modelFiles: List<File> = emptyList()
     private var suppressModelEvent = false
+    private lateinit var voiceSpinner: Spinner
+    private var voices: List<Voice> = emptyList()
+    private var suppressVoiceEvent = false
+    private var voiceRetries = 0
 
     private val importLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -105,6 +116,8 @@ class SettingsActivity : AppCompatActivity() {
         debug.isChecked = settings.debugPanel
         debug.setOnCheckedChangeListener { _, checked -> settings.debugPanel = checked }
 
+        setupVoiceSection()
+
         findViewById<TextView>(com.jarvis.assistant.R.id.about).text =
             "Jarvis ${BuildConfig.VERSION_NAME} · fully offline · llama.cpp + Qwen3"
     }
@@ -112,6 +125,105 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshModels()
+        voiceRetries = 0
+        refreshVoices()
+    }
+
+    private fun setupVoiceSection() {
+        val switchWake = findViewById<SwitchCompat>(com.jarvis.assistant.R.id.switchWake)
+        switchWake.isChecked = settings.wakeEnabled
+        switchWake.setOnCheckedChangeListener { _, checked ->
+            settings.wakeEnabled = checked
+            if (checked) JarvisService.start(this)
+        }
+
+        val phrase = findViewById<EditText>(com.jarvis.assistant.R.id.wakePhrase)
+        val info = findViewById<TextView>(com.jarvis.assistant.R.id.wakeInfo)
+        phrase.setText(settings.wakePhrase)
+        findViewById<Button>(com.jarvis.assistant.R.id.btnSaveWake).setOnClickListener {
+            val p = phrase.text.toString().trim().lowercase().replace(Regex("\\s+"), " ")
+            val tok = runCatching { assets.open("kws/vocab.tsv").use { KwsTokenizer.load(it) } }.getOrNull()
+            val pieces = tok?.encode(p)
+            when {
+                p.isEmpty() -> info.text = "Enter a phrase."
+                pieces == null -> info.text = "Please use English letters only."
+                pieces.size < 4 -> {
+                    settings.wakePhrase = p
+                    info.text = "Saved, but very short phrases wake by accident more often."
+                }
+                else -> {
+                    settings.wakePhrase = p
+                    info.text = "Saved. The wake word restarts with \"$p\"."
+                }
+            }
+        }
+
+        val sens = findViewById<Spinner>(com.jarvis.assistant.R.id.sensitivitySpinner)
+        sens.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("Low (fewer false wakes)", "Medium", "High (wakes more easily)"),
+        )
+        sens.setSelection(settings.wakeSensitivity, false)
+        sens.onItemSelectedListener = onSelect { pos -> if (pos != settings.wakeSensitivity) settings.wakeSensitivity = pos }
+
+        val orbSwitch = findViewById<SwitchCompat>(com.jarvis.assistant.R.id.switchOrb)
+        orbSwitch.isChecked = settings.orbEnabled
+        orbSwitch.setOnCheckedChangeListener { _, checked ->
+            settings.orbEnabled = checked
+            if (checked && !AndroidSettings.canDrawOverlays(this)) {
+                toast("Allow \"Display over other apps\" in the setup checklist to see the orb.")
+            }
+        }
+
+        voiceSpinner = findViewById(com.jarvis.assistant.R.id.voiceSpinner)
+        voiceSpinner.onItemSelectedListener = onSelect { pos ->
+            if (!suppressVoiceEvent) {
+                val name = if (pos == 0) "" else voices.getOrNull(pos - 1)?.name.orEmpty()
+                if (name != settings.ttsVoice) {
+                    settings.ttsVoice = name
+                    app.assistant.speaker.applyVoice()
+                }
+            }
+        }
+
+        val rates = listOf(0.8f, 0.9f, 1.0f, 1.15f, 1.3f)
+        val rate = findViewById<Spinner>(com.jarvis.assistant.R.id.rateSpinner)
+        rate.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, rates.map { "${it}x" })
+        val rateIdx = rates.indexOfFirst { abs(it - settings.speechRate) < 0.01f }
+        rate.setSelection(if (rateIdx >= 0) rateIdx else 2, false)
+        rate.onItemSelectedListener = onSelect { pos ->
+            if (abs(rates[pos] - settings.speechRate) > 0.001f) {
+                settings.speechRate = rates[pos]
+                app.assistant.speaker.applyVoice()
+            }
+        }
+
+        findViewById<Button>(com.jarvis.assistant.R.id.btnTestVoice).setOnClickListener {
+            app.assistant.speaker.speak("Hello, I'm Jarvis. Everything I say is generated right here on your phone.") {}
+        }
+        findViewById<Button>(com.jarvis.assistant.R.id.btnSetup).setOnClickListener {
+            startActivity(Intent(this, SetupActivity::class.java))
+        }
+    }
+
+    private fun refreshVoices() {
+        voices = app.assistant.speaker.offlineVoices()
+        val names = listOf("Default (English, India if installed)") +
+            voices.map { "${it.locale.displayName} · ${it.name}" }
+        suppressVoiceEvent = true
+        voiceSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
+        val idx = voices.indexOfFirst { it.name == settings.ttsVoice }
+        voiceSpinner.setSelection(if (idx >= 0) idx + 1 else 0, false)
+        voiceSpinner.post { suppressVoiceEvent = false }
+        // The TTS engine may still be starting; try again shortly.
+        if (voices.isEmpty() && voiceRetries++ < 5) {
+            voiceSpinner.postDelayed({ if (!isFinishing) refreshVoices() }, 1500)
+        }
+    }
+
+    private fun onSelect(block: (Int) -> Unit) = object : AdapterView.OnItemSelectedListener {
+        override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = block(position)
+        override fun onNothingSelected(parent: AdapterView<*>?) {}
     }
 
     private fun refreshModels() {
