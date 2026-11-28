@@ -89,6 +89,7 @@ class OrbView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (width <= 0 || height <= 0) return
         val cx = width / 2f
         val cy = height / 2f
         val maxR = min(width, height) / 2f

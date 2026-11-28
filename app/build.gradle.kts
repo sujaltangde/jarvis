@@ -26,7 +26,8 @@ android {
         versionName = jarvisVersionName
 
         ndk {
-            abiFilters += "arm64-v8a"
+            // arm64-v8a for phones; CI's emulator smoke test builds x86_64 with -Pjarvis.abis=x86_64.
+            abiFilters += (prop("jarvis.abis") ?: "arm64-v8a").split(",").map { it.trim() }
         }
 
         externalNativeBuild {

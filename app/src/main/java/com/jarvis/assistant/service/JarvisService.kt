@@ -24,6 +24,7 @@ import com.jarvis.assistant.Settings
 import com.jarvis.assistant.assistant.Assistant
 import com.jarvis.assistant.ui.MainActivity
 import com.jarvis.assistant.ui.OrbView
+import com.jarvis.assistant.util.CrashReporter
 import com.jarvis.assistant.voice.WakeWordEngine
 
 /**
@@ -58,11 +59,14 @@ class JarvisService : Service(), Assistant.MicHost, Assistant.Listener,
             return START_NOT_STICKY
         }
         if (!initialized) {
+            CrashReporter.enter(this, CrashReporter.STAGE_SERVICE)
             if (!goForeground()) {
+                CrashReporter.leave(this, CrashReporter.STAGE_SERVICE)
                 stopSelf()
                 return START_NOT_STICKY
             }
             setup()
+            CrashReporter.leave(this, CrashReporter.STAGE_SERVICE)
         }
         when (intent?.action) {
             ACTION_LISTEN -> app.assistant.startListening()

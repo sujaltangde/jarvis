@@ -12,6 +12,7 @@ import android.os.Process
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.util.CrashReporter
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.KeywordSpotter
 import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
@@ -54,9 +55,15 @@ class WakeWordEngine(
             lastError = "Microphone permission not granted"
             return false
         }
-        val kws = ensureSpotter() ?: return false
-        val s = stream ?: createStream(kws)?.also { stream = it } ?: return false
+        CrashReporter.enter(context, CrashReporter.STAGE_KWS_INIT)
+        val kws = ensureSpotter()
+        val s = if (kws != null) stream ?: createStream(kws)?.also { stream = it } else null
+        if (kws == null || s == null) {
+            CrashReporter.leave(context, CrashReporter.STAGE_KWS_INIT)
+            return false
+        }
         kws.reset(s)
+        CrashReporter.leave(context, CrashReporter.STAGE_KWS_INIT)
         running = true
         val myGen = ++generation
         thread = Thread({ loop(kws, s, myGen) }, "jarvis-kws").also { it.start() }
@@ -163,7 +170,7 @@ class WakeWordEngine(
 
     @SuppressLint("MissingPermission") // checked in start()
     private fun loop(kws: KeywordSpotter, s: OnlineStream, myGen: Int) {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+        runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO) }
         val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val rec = try {
             AudioRecord(

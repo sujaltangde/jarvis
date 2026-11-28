@@ -1,7 +1,13 @@
 package com.jarvis.assistant.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Typeface
+import android.widget.ScrollView
+import androidx.appcompat.app.AlertDialog
+import com.jarvis.assistant.util.CrashReporter
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -141,6 +147,11 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         btnImport.setOnClickListener { importLauncher.launch(arrayOf("*/*")) }
 
         btnMic.setOnClickListener { assistant.startListening() }
+
+        if (!crashChecked) {
+            crashChecked = true
+            CrashReporter.takeReport(this)?.let { showCrashReport(it) }
+        }
     }
 
     override fun onStart() {
@@ -306,9 +317,41 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         }.start()
     }
 
+    /** Shows what went wrong last time; if the wake word caused it, switch it off so the app starts. */
+    private fun showCrashReport(report: CrashReporter.Report) {
+        val wakeRelated = report.stage == CrashReporter.STAGE_SERVICE || report.stage == CrashReporter.STAGE_KWS_INIT
+        if (wakeRelated && app.settings.wakeEnabled) app.settings.wakeEnabled = false
+        val note = if (wakeRelated) {
+            "It happened while starting the wake word, so the wake word is now OFF. " +
+                "Typing and the mic button still work.\n\n"
+        } else {
+            ""
+        }
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val body = TextView(this).apply {
+            text = report.text
+            setTextIsSelectable(true)
+            typeface = Typeface.MONOSPACE
+            textSize = 11f
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Jarvis crashed last time")
+            .setMessage(note + "Tap \"Copy report\" and paste it to the developer.")
+            .setView(ScrollView(this).apply { addView(body) })
+            .setPositiveButton("Copy report") { _, _ ->
+                val cm = getSystemService(ClipboardManager::class.java)
+                cm.setPrimaryClip(ClipData.newPlainText("Jarvis crash report", report.text))
+                toast("Crash report copied.")
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
     private companion object {
         var setupShownThisLaunch = false
+        var crashChecked = false
     }
 }

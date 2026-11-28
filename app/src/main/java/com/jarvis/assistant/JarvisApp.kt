@@ -7,6 +7,7 @@ import android.os.Bundle
 import com.jarvis.assistant.assistant.Assistant
 import com.jarvis.assistant.llm.LlmEngine
 import com.jarvis.assistant.llm.ModelManager
+import com.jarvis.assistant.util.CrashReporter
 
 class JarvisApp : Application() {
     lateinit var settings: Settings
@@ -26,9 +27,10 @@ class JarvisApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        CrashReporter.install(this)
         settings = Settings(this)
         models = ModelManager(this, settings)
-        llm = LlmEngine(settings, models)
+        llm = LlmEngine(this, settings, models)
         assistant = Assistant(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) { startedActivities++ }

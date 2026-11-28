@@ -25,9 +25,12 @@ env:
   CCACHE_NOHASHDIR: 'true'
 
 jobs:
+  # ---------------------------------------------------------------- phone APK (arm64)
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
+    outputs:
+      version_name: ${{ steps.version.outputs.name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -38,7 +41,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # ---------- Android NDK (preinstalled on the runner; cached + installed only if missing)
+      # Android NDK: preinstalled on the runner; cached + installed only if missing
       - name: Locate NDK
         id: ndk
         run: |
@@ -60,14 +63,12 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
           fi
 
-      # ---------- ccache for the llama.cpp / JNI native build
       - name: ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: android-arm64-${{ env.LLAMA_CPP_TAG }}-${{ env.NDK_VERSION }}
           max-size: 600M
 
-      # ---------- third-party inputs (llama.cpp source, sherpa-onnx AAR, KWS model)
       - name: Cache third-party downloads
         uses: actions/cache@v6
         with:
@@ -77,7 +78,6 @@ jobs:
       - name: Fetch dependencies
         run: bash scripts/fetch_deps.sh
 
-      # ---------- Gradle (open-source "basic" cache provider)
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -97,13 +97,12 @@ jobs:
           fi
 
       - name: Version
+        id: version
         run: |
           echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "VERSION_NAME=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_ENV"
-          else
-            echo "VERSION_NAME=1.0-ci.${{ github.run_number }}" >> "$GITHUB_ENV"
-          fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then name="${GITHUB_REF#refs/tags/v}"; else name="1.0-ci.${{ github.run_number }}"; fi
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Unit tests + release APK
         run: |
@@ -159,14 +158,120 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Jarvis-${{ env.VERSION_NAME }}
-          path: dist/Jarvis-${{ env.VERSION_NAME }}.apk
+          path: |
+            dist/Jarvis-${{ env.VERSION_NAME }}.apk
+            dist/Jarvis.apk
           if-no-files-found: error
 
+  # ---------------------------------------------------------------- runtime smoke test
+  # Same code built for x86_64, run on an Android 16 emulator with the real model:
+  # launch + wake-word service start, then one tool command and one chat command.
+  smoke-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: android-x86_64-${{ env.LLAMA_CPP_TAG }}-${{ env.NDK_VERSION }}
+          max-size: 600M
+
+      - name: Cache third-party downloads
+        uses: actions/cache@v6
+        with:
+          path: third_party_cache
+          key: deps-${{ env.SHERPA_ONNX_VERSION }}-${{ env.KWS_MODEL }}
+
+      - name: Fetch dependencies
+        run: bash scripts/fetch_deps.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+          cache-provider: basic
+
+      - name: Build x86_64 release APK
+        run: |
+          gradle --no-daemon --stacktrace \
+            -Pjarvis.abis=x86_64 \
+            -Pjarvis.ccache=true \
+            -Pjarvis.ndkVersion="$NDK_VERSION" \
+            assembleRelease
+
+      - name: Cache model
+        uses: actions/cache@v6
+        with:
+          path: ci-model
+          key: model-qwen3-0.6b-q4km-v1
+
+      - name: Download model
+        run: |
+          mkdir -p ci-model
+          f=ci-model/Qwen3-0.6B-Q4_K_M.gguf
+          if [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" != "396705472" ]; then
+            curl -fL --retry 4 -o "$f" "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf"
+          fi
+          ls -la ci-model
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on Android 16 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash scripts/smoke_test.sh app/build/outputs/apk/release/app-release.apk ci-model/Qwen3-0.6B-Q4_K_M.gguf
+
+      - name: Upload emulator logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test-logs
+          path: smoke-out/
+          if-no-files-found: ignore
+
+  # ---------------------------------------------------------------- GitHub Release (tags only)
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, smoke-test]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download APK
+        uses: actions/download-artifact@v8
+        with:
+          name: Jarvis-${{ needs.build.outputs.version_name }}
+          path: dist
+
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
         run: |
+          ls -la dist
           notes="RELEASE_NOTES.md"
           [ -f "$notes" ] || echo "Jarvis $GITHUB_REF_NAME" > "$notes"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then

@@ -1,10 +1,12 @@
 package com.jarvis.assistant.llm
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.util.CrashReporter
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
@@ -18,7 +20,9 @@ import java.util.concurrent.Executors
  *  - Two sessions: ROUTER (1024 ctx) for tool routing and CHAT (2048 ctx) for
  *    conversation. Each keeps its own KV cache so its system prompt is reused.
  */
-class LlmEngine(private val settings: Settings, private val models: ModelManager) {
+class LlmEngine(context: Context, private val settings: Settings, private val models: ModelManager) {
+
+    private val appContext = context.applicationContext
 
     enum class Status { UNLOADED, LOADING, READY, ERROR }
 
@@ -137,14 +141,18 @@ class LlmEngine(private val settings: Settings, private val models: ModelManager
             return false
         }
         val t0 = SystemClock.elapsedRealtime()
+        CrashReporter.enter(appContext, CrashReporter.STAGE_MODEL_LOAD)
         val m = LlamaBridge.nativeLoadModel(file.absolutePath.toByteArray(Charsets.UTF_8))
         if (m == 0L) {
+            CrashReporter.leave(appContext, CrashReporter.STAGE_MODEL_LOAD)
             setStatus(Status.ERROR, "Could not load ${file.name}. The file may be damaged; try downloading it again.")
             return false
         }
         model = m
         modelName = file.name
-        if (session(Kind.ROUTER) == 0L) {
+        val routerOk = session(Kind.ROUTER) != 0L
+        CrashReporter.leave(appContext, CrashReporter.STAGE_MODEL_LOAD)
+        if (!routerOk) {
             unloadInternal("context failed")
             setStatus(Status.ERROR, "Not enough memory to start the model.")
             return false
@@ -171,6 +179,7 @@ class LlmEngine(private val settings: Settings, private val models: ModelManager
             if (piece.isEmpty() || onPiece == null) true else onPiece(piece)
         }
         activeSession = s
+        CrashReporter.enter(appContext, STAGE_GENERATE)
         val st = try {
             LlamaBridge.nativeGenerate(
                 s,
@@ -186,6 +195,7 @@ class LlmEngine(private val settings: Settings, private val models: ModelManager
             )
         } finally {
             activeSession = 0L
+            CrashReporter.leave(appContext, STAGE_GENERATE)
         }
         acc.finish()
         val r = Result(kind, acc.text(), st[0].toInt(), st[1].toInt(), st[2].toInt(), st[3], st[4].toInt(), st[5])
@@ -232,5 +242,6 @@ class LlmEngine(private val settings: Settings, private val models: ModelManager
         private const val TAG = "LlmEngine"
         const val IDLE_UNLOAD_MS = 5 * 60 * 1000L
         private const val BATCH = 256
+        private const val STAGE_GENERATE = "llm_generate"
     }
 }
