@@ -11,6 +11,9 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
+    <!-- Base for the dotted text styles below (Jarvis.X implicitly inherits Jarvis). -->
+    <style name="Jarvis" />
+
     <style name="Jarvis.SectionTitle">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

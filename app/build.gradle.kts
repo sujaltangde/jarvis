@@ -34,6 +34,8 @@ android {
                 arguments += listOf(
                     "-DANDROID_STL=c++_static",
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                    // AGP defaults release to RelWithDebInfo (-O2 -g); we want -O3, symbols are stripped anyway.
+                    "-DCMAKE_BUILD_TYPE=Release",
                 )
                 if (useCcache) {
                     arguments += listOf(
