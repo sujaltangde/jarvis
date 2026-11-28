@@ -4,8 +4,13 @@
     <!-- Used ONLY for the one-time model download from Hugging Face. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Voice -->
+    <!-- Voice + always-on wake word (foreground service of type "microphone") -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Floating orb; also lets tools open apps while Jarvis runs in the background. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Tools -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
@@ -55,5 +60,10 @@
         <activity
             android:name=".ui.SettingsActivity"
             android:exported="false" />
+
+        <service
+            android:name=".service.JarvisService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
     </application>
 </manifest>

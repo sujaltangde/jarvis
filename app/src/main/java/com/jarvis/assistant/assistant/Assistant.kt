@@ -133,6 +133,12 @@ class Assistant(private val app: JarvisApp) {
         }, MIC_HANDOVER_MS)
     }
 
+    /** Wake phrase detected (service). Interrupts speech/thinking and listens for a new command. */
+    fun onWakeWord() {
+        if (state == State.LISTENING) return
+        startListening()
+    }
+
     fun stopListening() {
         stt.cancel()
         micHost?.resumeWakeWord(MIC_STT)

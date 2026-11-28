@@ -125,6 +125,8 @@ tasks.withType<Test>().configureEach {
 dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
+    // sherpa-onnx prebuilt AAR (onnxruntime statically linked), fetched by scripts/fetch_deps.sh.
+    implementation(files("libs/sherpa-onnx.aar"))
 
     testImplementation("junit:junit:4.13.2")
 }

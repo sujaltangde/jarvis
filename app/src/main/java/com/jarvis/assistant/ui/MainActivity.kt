@@ -28,6 +28,8 @@ import com.jarvis.assistant.R
 import com.jarvis.assistant.assistant.Assistant
 import com.jarvis.assistant.llm.LlmEngine
 import com.jarvis.assistant.llm.ModelManager
+import com.jarvis.assistant.service.JarvisService
+import android.os.Build
 import com.jarvis.assistant.util.MemoryStats
 import kotlin.math.max
 
@@ -69,11 +71,16 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
 
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) assistant.startListening() else toast("Jarvis needs the microphone to hear you.")
+            if (granted) {
+                ensureService()
+                assistant.startListening()
+            } else {
+                toast("Jarvis needs the microphone to hear you.")
+            }
         }
 
     private val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ensureService() }
 
     private val importLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -152,6 +159,14 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         onConfirmationChanged(assistant.pending)
         ui.post(ticker)
         requestToolPermissionsOnce()
+        ensureService()
+    }
+
+    /** Starts the wake-word service when enabled and allowed (must happen while we're visible). */
+    private fun ensureService() {
+        if (app.settings.wakeEnabled && assistant.hasMicPermission() && !JarvisService.running) {
+            JarvisService.start(this)
+        }
     }
 
     override fun onStop() {
@@ -185,12 +200,18 @@ class MainActivity : AppCompatActivity(), Assistant.Listener {
         confirmText.text = pending?.summary ?: ""
     }
 
-    /** Contacts + phone are needed for call_contact / draft_sms. Asked once; Setup screen covers the rest. */
+    /** Mic, notifications, contacts + phone. Asked once; the Setup screen covers the rest. */
     private fun requestToolPermissionsOnce() {
         val prefs = app.settings.prefs
         if (prefs.getBoolean("asked_tool_perms", false)) return
         prefs.edit().putBoolean("asked_tool_perms", true).apply()
-        val missing = listOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE).filter {
+        val wanted = mutableListOf(
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.CALL_PHONE,
+        )
+        if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
+        val missing = wanted.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
